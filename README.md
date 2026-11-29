@@ -25,14 +25,15 @@ Telas:
 - Extrato, lançamento a lançamento
 - Minhas taxas, com a tabela vigente e a anterior
 - Antecipações feitas e minha conta
+- Recuperar senha, ajuda, páginas de erro, termos de uso e política de privacidade (textos de exemplo)
 
-A faixa no topo troca o cenário: loja com vendas, loja sem vendas, erro ao entrar e falha ao antecipar.
+A faixa no topo troca o cenário (loja com vendas, loja sem vendas, erro ao entrar e falha ao antecipar) e dá atalho para as páginas de erro.
 
 Todos os dados são fictícios. O custo da antecipação é uma conta fixa só para o protótipo, e nenhuma operação envolve dinheiro real.
 
 ## Próximos passos
 
-1. Terminar o protótipo: recuperar senha, ajuda, páginas de erro, termos e o backoffice mínimo (cadastro de lojista e tabela de taxas).
+1. Terminar o protótipo: backoffice mínimo (cadastro de lojista e tabela de taxas) e acabamento das telas.
 2. Desenvolver o portal em SolidJS, sobre um core em Rust que calcula parcelas e lançamentos. O portal só exibe o que o core projetou; ele não calcula valores.
 
 ## Origem de código e recursos de terceiros

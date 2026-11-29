@@ -410,9 +410,29 @@ tbody tr:hover td { background: var(--background); }
 }
 
 .filters { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.solo { max-width: 520px; margin: 0 auto; padding-block: 64px 72px; display: flex; flex-direction: column; gap: 20px; align-items: flex-start; }
+.solo h1 { font-size: 26px; line-height: 1.2; }
+.solo p { color: var(--muted-foreground); font-size: 15px; }
+.solo .actions { justify-content: flex-start; }
+.solo .contact { font-size: 13px; padding-top: 16px; border-top: 1px solid var(--border); width: 100%; }
+.legal-doc { max-width: 720px; margin: 0 auto; padding-block: 40px 72px; display: flex; flex-direction: column; gap: 20px; }
+.legal-doc h1 { font-size: 26px; line-height: 1.2; }
+.legal-doc h2 { font-size: 16px; margin-top: 12px; }
+.legal-doc p, .legal-doc li { color: var(--foreground); font-size: 15px; line-height: 1.65; max-width: 68ch; }
+.legal-doc ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.notice { padding: 12px 14px; border-radius: var(--radius-md); background: var(--warning-subtle); border: 1px solid var(--warning-border); color: var(--warning-text); font-size: 13px; }
+.faq-a { padding: 4px 20px 18px 48px; display: flex; flex-direction: column; gap: 10px; align-items: flex-start; max-width: 76ch; }
+.faq-g { padding: 10px 20px 8px; font-size: 12px; color: var(--muted-foreground); background: var(--background); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+.faq-g:first-child { border-top: 0; border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
+.faq-q { grid-template-columns: 18px minmax(0, 1fr) !important; grid-template-areas: "chev nm" !important; }
+.faq-q .day-nm b { white-space: normal; }
+.copyrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.copyrow .v { font-weight: 500; user-select: all; }
+.proto-links a { color: inherit; }
 .dl > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 2px 16px; padding: 12px 20px; border-top: 1px solid var(--border); }
 .dl > div:first-child { border-top: 0; }
 .dl .dt { color: var(--muted-foreground); font-size: 13px; }
+.dl-stack > div { grid-template-columns: minmax(0, 1fr); }
 .dl .dd { min-width: 0; overflow-wrap: anywhere; }
 .rate b { display: block; font-weight: 500; }
 .rate span { display: block; font-size: 12px; color: var(--muted-foreground); font-family: var(--font-sans); letter-spacing: 0; }
@@ -543,6 +563,7 @@ tbody tr:hover td { background: var(--background); }
 <div class="proto">
   <div class="proto-in gutter">
     <span><b>Protótipo</b> com dados fictícios. Nenhum valor aqui é real.</span>
+    <span class="proto-links">Telas de erro: <a href="#nao-encontrada">não encontrada</a> · <a href="#sessao-expirada">sessão expirada</a> · <a href="#fora-do-ar">fora do ar</a></span>
     <div class="seg" role="radiogroup" aria-label="Cenário do protótipo">
       <label><input type="radio" name="cenario" id="cen-vendas" value="vendas" checked><span>Loja com vendas</span></label>
       <label><input type="radio" name="cenario" id="cen-vazio" value="vazio"><span>Loja sem vendas</span></label>
@@ -675,6 +696,7 @@ tbody tr:hover td { background: var(--background); }
         </div>
         <div class="field">
           <label class="check" for="cad-termos"><input type="checkbox" id="cad-termos" aria-describedby="cad-termos-erro"><span>Li e aceito os termos de uso e a política de privacidade.</span></label>
+          <span class="muted" style="font-size:13px;padding-left:26px">Leia os <a href="#termos">termos de uso</a> e a <a href="#privacidade">política de privacidade</a>.</span>
           <span class="err" id="cad-termos-erro" hidden></span>
         </div>
         <div class="actions">
@@ -712,8 +734,173 @@ tbody tr:hover td { background: var(--background); }
   </aside>
 </div>
 
+<!-- RECUPERAR SENHA -->
+<div id="view-recuperar" class="split" data-view="recuperar-senha" hidden>
+  <main class="split-form gutter">
+    <div class="split-form-in">
+      <a class="logo logo-lg logo-mobile" href="#entrar" aria-label="Portal do Lojista, voltar para entrar"><svg aria-hidden="true"><use href="#logo-per"/></svg></a>
+
+      <form class="form" id="rec-1" novalidate>
+        <div>
+          <h1>Recuperar senha</h1>
+          <p class="lede">Informe o e-mail da sua conta. Enviamos um link para você criar uma senha nova.</p>
+        </div>
+        <div class="field">
+          <label for="rec-email">E-mail</label>
+          <div class="with-ico">
+            <svg class="ico" aria-hidden="true"><use href="#i-mail"/></svg>
+            <input class="input" id="rec-email" name="email" type="email" autocomplete="email" inputmode="email" placeholder="voce@sualoja.com.br" aria-describedby="rec-email-erro">
+          </div>
+          <span class="err" id="rec-email-erro" hidden></span>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" id="rec-enviar" type="submit">Enviar link</button>
+        <p class="split-foot"><a href="#entrar">Voltar para entrar</a></p>
+      </form>
+
+      <div class="form" id="rec-2" hidden>
+        <div>
+          <h1 id="rec-2-t" tabindex="-1">Confira seu e-mail</h1>
+          <p class="lede">Se houver uma conta com <b id="rec-2-email" style="color:var(--foreground);font-weight:500"></b>, o link chega em alguns minutos. Ele vale por 30 minutos.</p>
+        </div>
+        <ul class="reqs" style="flex-direction:column;gap:6px">
+          <li>Olhe também a caixa de spam</li>
+          <li>O link só funciona uma vez</li>
+        </ul>
+        <button type="button" class="btn btn-primary btn-lg btn-block" id="rec-abrir">Abrir o link do e-mail (protótipo)</button>
+        <div class="actions" style="justify-content:flex-start">
+          <button type="button" class="btn btn-outline" id="rec-reenviar">Reenviar</button>
+          <button type="button" class="btn btn-outline" id="rec-outro">Usar outro e-mail</button>
+        </div>
+      </div>
+
+      <form class="form" id="rec-3" novalidate hidden>
+        <div>
+          <h1 id="rec-3-t" tabindex="-1">Crie uma senha nova</h1>
+          <p class="lede">Ela substitui a senha anterior assim que você salvar.</p>
+        </div>
+        <div class="field">
+          <label for="rec-nova">Nova senha</label>
+          <div class="with-ico pw">
+            <svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>
+            <input class="input" id="rec-nova" name="new-password" type="password" autocomplete="new-password" aria-describedby="rec-nova-reqs rec-nova-erro">
+            <button type="button" data-toggle-pw="rec-nova" aria-pressed="false">Mostrar</button>
+          </div>
+          <ul class="reqs" id="rec-nova-reqs">
+            <li data-req="len">8 caracteres ou mais</li>
+            <li data-req="num">1 número</li>
+            <li data-req="up">1 letra maiúscula</li>
+          </ul>
+          <span class="err" id="rec-nova-erro" hidden></span>
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" id="rec-salvar" type="submit">Salvar senha nova</button>
+      </form>
+
+      <div class="form" id="rec-4" hidden>
+        <span class="badge badge-ok" style="align-self:flex-start">Senha alterada</span>
+        <div>
+          <h1 id="rec-4-t" tabindex="-1">Pronto, a senha nova já vale</h1>
+          <p class="lede">Entre com o seu e-mail e a senha que acabou de criar.</p>
+        </div>
+        <a class="btn btn-primary btn-lg" href="#entrar" style="align-self:flex-start">Entrar</a>
+      </div>
+    </div>
+  </main>
+  <aside class="panel" aria-label="Etapas da recuperação">
+    <span class="brandline"><span class="logo logo-on-panel"><svg aria-hidden="true"><use href="#logo-per"/></svg></span><span class="sep"></span><span class="pname">Portal do Lojista</span></span>
+    <div>
+      <h2>Recupere o acesso em três passos.</h2>
+      <ol class="stepper" id="rec-stepper">
+        <li data-step="1"><i>1</i><div><b>Informe o e-mail</b><span>O mesmo que você usa para entrar.</span></div></li>
+        <li data-step="2"><i>2</i><div><b>Abra o link</b><span>Ele chega por e-mail e vale por 30 minutos.</span></div></li>
+        <li data-step="3"><i>3</i><div><b>Crie a senha nova</b><span>A anterior deixa de valer na hora.</span></div></li>
+      </ol>
+    </div>
+    <p style="font-size:13px">Não tem mais acesso ao e-mail? Fale com o atendimento, de segunda a sexta, das 8h às 18h.</p>
+  </aside>
+</div>
+
+<!-- PÁGINAS DE ERRO -->
+<main class="solo gutter" data-view="nao-encontrada" hidden>
+  <a class="brandline" href="#entrar" aria-label="Portal do Lojista, voltar para entrar"><span class="logo"><svg aria-hidden="true"><use href="#logo-per"/></svg></span><span class="pname">Portal do Lojista</span></a>
+  <span class="badge">Página não encontrada</span>
+  <div>
+    <h1 id="err-404-t" tabindex="-1">Esta página não existe</h1>
+    <p style="margin-top:8px">O endereço pode ter sido digitado errado ou a página mudou de lugar.</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-primary" href="#inicio">Ir para o início</a>
+    <a class="btn btn-outline" href="#entrar">Entrar</a>
+  </div>
+</main>
+
+<main class="solo gutter" data-view="sessao-expirada" hidden>
+  <a class="brandline" href="#entrar" aria-label="Portal do Lojista, voltar para entrar"><span class="logo"><svg aria-hidden="true"><use href="#logo-per"/></svg></span><span class="pname">Portal do Lojista</span></a>
+  <span class="badge badge-warn">Sessão expirada</span>
+  <div>
+    <h1 id="err-sessao-t" tabindex="-1">Sua sessão terminou</h1>
+    <p style="margin-top:8px">Por segurança, o portal encerra a sessão depois de um tempo sem uso. Nada do que você viu foi alterado.</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-primary" href="#entrar">Entrar de novo</a>
+  </div>
+</main>
+
+<main class="solo gutter" data-view="fora-do-ar" hidden>
+  <a class="brandline" href="#entrar" aria-label="Portal do Lojista, voltar para entrar"><span class="logo"><svg aria-hidden="true"><use href="#logo-per"/></svg></span><span class="pname">Portal do Lojista</span></a>
+  <span class="badge badge-warn">Serviço indisponível</span>
+  <div>
+    <h1 id="err-fora-t" tabindex="-1">O portal está fora do ar</h1>
+    <p style="margin-top:8px">O problema é nosso, não da sua loja. Suas vendas e seus recebimentos continuam acontecendo normalmente; só a consulta está indisponível.</p>
+  </div>
+  <div class="actions">
+    <button type="button" class="btn btn-primary" id="fora-tentar">Tentar de novo</button>
+  </div>
+  <p class="contact" id="fora-msg" aria-live="polite">Se continuar assim, fale com o atendimento: de segunda a sexta, das 8h às 18h.</p>
+</main>
+
+<!-- TERMOS E PRIVACIDADE -->
+<main class="legal-doc gutter" data-view="termos privacidade" hidden>
+  <a class="brandline" href="#entrar" aria-label="Portal do Lojista, voltar para entrar"><span class="logo"><svg aria-hidden="true"><use href="#logo-per"/></svg></span><span class="pname">Portal do Lojista</span></a>
+  <div class="seg seg-left" role="radiogroup" aria-label="Documento">
+    <label><input type="radio" name="legal" id="legal-termos" value="termos" checked><span>Termos de uso</span></label>
+    <label><input type="radio" name="legal" id="legal-priv" value="privacidade"><span>Política de privacidade</span></label>
+  </div>
+  <p class="notice">Texto de exemplo, escrito só para o protótipo. Antes de ir ao ar, precisa ser redigido e revisado por um advogado.</p>
+  <article id="legal-t">
+    <h1 id="legal-t-h" tabindex="-1">Termos de uso</h1>
+    <p class="muted" style="font-size:13px;margin-top:4px">Versão de exemplo · 25/11/2026</p>
+    <h2>1. O que é o portal</h2>
+    <p>O Portal do Lojista mostra as vendas feitas no cartão e no Pix, os valores que a loja tem a receber e as datas previstas de pagamento.</p>
+    <h2>2. Quem pode usar</h2>
+    <p>Lojas com cadastro aprovado. A conta é pessoal: quem entra com o seu e-mail e a sua senha age em nome da loja.</p>
+    <h2>3. Taxas e recebimentos</h2>
+    <p>As taxas aplicadas a cada venda são as da tabela vigente na data da venda, que fica disponível no portal. Mudanças de taxa valem só para vendas feitas depois da data de início da nova tabela.</p>
+    <h2>4. Antecipação</h2>
+    <p>Antecipar parcelas tem um custo, mostrado antes da confirmação. Depois de confirmada, a antecipação não pode ser desfeita.</p>
+    <h2>5. Suas responsabilidades</h2>
+    <ul><li>Manter os dados da loja e a conta de recebimento corretos.</li><li>Guardar a senha e avisar o atendimento se suspeitar de acesso indevido.</li></ul>
+    <h2>6. Mudanças nestes termos</h2>
+    <p>Quando os termos mudarem, avisamos por e-mail e no portal antes de a nova versão valer.</p>
+  </article>
+  <article id="legal-p" hidden>
+    <h1 id="legal-p-h" tabindex="-1">Política de privacidade</h1>
+    <p class="muted" style="font-size:13px;margin-top:4px">Versão de exemplo · 25/11/2026</p>
+    <h2>1. Quais dados usamos</h2>
+    <ul><li>Dados da loja: nome, razão social, CNPJ e endereço.</li><li>Dados de quem acessa: nome e e-mail.</li><li>Dados de recebimento: banco, agência e conta.</li><li>Dados das vendas: valor, forma de pagamento, bandeira e data.</li></ul>
+    <h2>2. Para que usamos</h2>
+    <p>Para calcular e pagar os recebimentos da loja, mostrar as informações no portal, prevenir fraude e cumprir obrigações legais.</p>
+    <h2>3. Com quem compartilhamos</h2>
+    <p>Com as empresas que processam os pagamentos e com autoridades, quando a lei exige. Não vendemos dados.</p>
+    <h2>4. Por quanto tempo guardamos</h2>
+    <p>Enquanto a loja for cliente e, depois disso, pelo prazo que a lei exige para registros financeiros.</p>
+    <h2>5. Seus direitos</h2>
+    <p>Você pode pedir acesso, correção e exclusão dos seus dados pessoais, nos limites da lei, falando com o atendimento.</p>
+  </article>
+  <div class="actions" style="justify-content:flex-start"><a class="btn btn-outline" id="legal-voltar" href="#criar-conta">Voltar</a></div>
+</main>
+
 <!-- INÍCIO -->
-<div id="view-inicio" class="shell" data-view="inicio agenda antecipacao venda extrato vendas taxas conta" hidden>
+<div id="view-inicio" class="shell" data-view="inicio agenda antecipacao venda extrato vendas taxas conta ajuda" hidden>
   <aside class="side" aria-label="Menu">
     <a class="brandline" href="#inicio" aria-label="Portal do Lojista, início"><span class="logo"><svg aria-hidden="true"><use href="#logo-per"/></svg></span><span class="sep"></span><span class="pname">Portal do Lojista</span></a>
     <nav class="nav" aria-label="Principal">
@@ -723,7 +910,7 @@ tbody tr:hover td { background: var(--background); }
       <button type="button" data-go="antecipacao"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>Antecipação</button>
       <button type="button" data-go="extrato"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Extrato</button>
       <span class="nav-label">Suporte</span>
-      <button type="button" data-soon="A central de ajuda ainda não foi prototipada."><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg>Ajuda</button>
+      <button type="button" data-go="ajuda"><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg>Ajuda</button>
     </nav>
     <div class="side-foot">
       <button type="button" class="user" id="user-btn" popovertarget="user-menu" aria-label="Conta de Carla Mendes">
@@ -993,6 +1180,39 @@ tbody tr:hover td { background: var(--background); }
       </div>
     </main>
 
+    <main class="page gutter page-in" data-page="ajuda" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Ajuda</h1>
+          <p>Respostas para as dúvidas mais comuns e como falar com o atendimento.</p>
+        </div>
+      </div>
+      <div class="field" style="max-width:480px">
+        <label for="ajuda-busca">Buscar na ajuda</label>
+        <input class="input" id="ajuda-busca" type="search" autocomplete="off" placeholder="Ex.: antecipação, taxa, senha">
+      </div>
+      <div class="cols">
+        <section class="block" aria-label="Perguntas frequentes">
+          <div id="ajuda-lista"></div>
+          <div class="empty" id="ajuda-vazio" style="border-top:0" hidden>
+            <svg aria-hidden="true"><use href="#i-help"/></svg>
+            <b>Nenhuma resposta para essa busca</b>
+            <span>Tente outra palavra ou fale com o atendimento.</span>
+            <button type="button" class="btn btn-outline btn-sm" id="ajuda-limpar" style="margin-top:10px">Limpar busca</button>
+          </div>
+        </section>
+        <section class="block" aria-labelledby="ajuda-at-t">
+          <div class="block-head"><div><h2 id="ajuda-at-t">Atendimento</h2><p class="sub">De segunda a sexta, das 8h às 18h</p></div></div>
+          <div class="dl dl-stack" style="border-top:1px solid var(--border)">
+            <div><span class="dt">E-mail</span><span class="dd copyrow"><span class="v" id="ajuda-email">atendimento@portaldolojista.example</span><button type="button" class="link" data-copy="ajuda-email">Copiar</button></span></div>
+            <div><span class="dt">Telefone</span><span class="dd copyrow"><span class="v num" id="ajuda-fone">0800 000 0000</span><button type="button" class="link" data-copy="ajuda-fone">Copiar</button></span></div>
+            <div><span class="dt">Tenha em mãos</span><span class="dd">O CNPJ da loja e, se a dúvida for sobre uma venda, a data e o valor.</span></div>
+          </div>
+          <div class="block-foot">Contatos fictícios, só para o protótipo.</div>
+        </section>
+      </div>
+    </main>
+
     <main class="page gutter page-in" data-page="taxas" hidden>
       <div class="page-head">
         <div>
@@ -1037,7 +1257,7 @@ tbody tr:hover td { background: var(--background); }
         </div>
       </div>
       <section class="block" aria-labelledby="ct-loja-t">
-        <div class="block-head"><div><h2 id="ct-loja-t">Dados da loja</h2><p class="sub">Para alterar estes dados, fale com o atendimento.</p></div></div>
+        <div class="block-head"><div><h2 id="ct-loja-t">Dados da loja</h2><p class="sub">Para alterar estes dados, fale com o atendimento.</p></div><button type="button" class="btn btn-outline btn-sm" data-go="ajuda">Pedir alteração</button></div>
         <div class="dl" style="border-top:1px solid var(--border)">
           <div><span class="dt">Nome da loja</span><span class="dd">Ateliê Carla</span></div>
           <div><span class="dt">Razão social</span><span class="dd">Carla Mendes Confecções Ltda.</span></div>
@@ -1046,7 +1266,7 @@ tbody tr:hover td { background: var(--background); }
         </div>
       </section>
       <section class="block" aria-labelledby="ct-banco-t">
-        <div class="block-head"><div><h2 id="ct-banco-t">Conta de recebimento</h2><p class="sub">É para esta conta que o seu dinheiro vai. A troca passa por conferência do atendimento.</p></div></div>
+        <div class="block-head"><div><h2 id="ct-banco-t">Conta de recebimento</h2><p class="sub">É para esta conta que o seu dinheiro vai. A troca passa por conferência do atendimento.</p></div><button type="button" class="btn btn-outline btn-sm" data-go="ajuda">Pedir alteração</button></div>
         <div class="dl" style="border-top:1px solid var(--border)">
           <div><span class="dt">Banco</span><span class="dd">Banco Exemplo S.A. (000)</span></div>
           <div><span class="dt">Agência e conta</span><span class="dd num">0001 · •••••42-7</span></div>
@@ -1220,7 +1440,7 @@ tbody tr:hover td { background: var(--background); }
       <button type="button" data-go="antecipacao" data-close><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>Antecipação</button>
       <button type="button" data-go="extrato" data-close><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Extrato</button>
       <span class="nav-label">Suporte</span>
-      <button type="button" data-close data-soon="A central de ajuda ainda não foi prototipada."><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg>Ajuda</button>
+      <button type="button" data-go="ajuda" data-close><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg>Ajuda</button>
     </nav>
   </dialog>
 </div>
@@ -2034,6 +2254,112 @@ tbody tr:hover td { background: var(--background); }
     }, 900);
   });
 
+  // ---------- Recuperar senha ----------
+  function setRec(n, focus) {
+    [1, 2, 3, 4].forEach(function (k) { $("rec-" + k).hidden = k !== n; });
+    var st = n >= 3 ? 3 : n;
+    document.querySelectorAll("#rec-stepper li").forEach(function (li) {
+      var k = Number(li.getAttribute("data-step"));
+      li.classList.toggle("is-now", n < 4 && k === st);
+      li.classList.toggle("is-done", n === 4 || k < st);
+    });
+    if (focus) (n === 1 ? $("rec-email") : $("rec-" + n + "-t")).focus();
+  }
+  function recReqs() {
+    var v = $("rec-nova").value, res = { len: v.length >= 8, num: /\d/.test(v), up: /[A-ZÀ-Ý]/.test(v) };
+    document.querySelectorAll("#rec-nova-reqs li").forEach(function (li) { li.classList.toggle("ok", !!res[li.getAttribute("data-req")]); });
+    return res.len && res.num && res.up;
+  }
+  $("rec-nova").addEventListener("input", recReqs);
+  $("rec-1").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!setError("rec-email", isEmail($("rec-email").value) ? "" : "Digite um e-mail válido, como voce@sualoja.com.br.")) { $("rec-email").focus(); return; }
+    var btn = $("rec-enviar");
+    busy(btn, true, "Enviando…");
+    setTimeout(function () { busy(btn, false, "Enviar link"); $("rec-2-email").textContent = $("rec-email").value.trim(); setRec(2, true); }, 900);
+  });
+  $("rec-abrir").addEventListener("click", function () { setRec(3, true); });
+  $("rec-reenviar").addEventListener("click", function () { toast("Link reenviado. Ele vale por 30 minutos."); });
+  $("rec-outro").addEventListener("click", function () { setRec(1, true); });
+  $("rec-3").addEventListener("submit", function (e) {
+    e.preventDefault();
+    if (!setError("rec-nova", recReqs() ? "" : "A senha precisa cumprir os três requisitos acima.")) { $("rec-nova").focus(); return; }
+    var btn = $("rec-salvar");
+    busy(btn, true, "Salvando…");
+    setTimeout(function () { busy(btn, false, "Salvar senha nova"); $("rec-nova").value = ""; recReqs(); setRec(4, true); }, 900);
+  });
+
+  // ---------- Páginas de erro ----------
+  $("fora-tentar").addEventListener("click", function () {
+    var btn = $("fora-tentar");
+    busy(btn, true, "Tentando…");
+    setTimeout(function () { busy(btn, false, "Tentar de novo"); $("fora-msg").textContent = "Ainda fora do ar. Se continuar assim, fale com o atendimento: de segunda a sexta, das 8h às 18h."; btn.focus(); }, 900);
+  });
+
+  // ---------- Termos e privacidade ----------
+  var legalBack = "criar-conta";
+  function setLegal(which, focus) {
+    var priv = which === "privacidade";
+    $("legal-t").hidden = priv; $("legal-p").hidden = !priv;
+    $("legal-termos").checked = !priv; $("legal-priv").checked = priv;
+    $("legal-voltar").href = "#" + legalBack;
+    if (focus) $(priv ? "legal-p-h" : "legal-t-h").focus();
+  }
+  document.querySelectorAll('input[name="legal"]').forEach(function (r) { r.addEventListener("change", function () { location.hash = r.value; }); });
+
+  // ---------- Ajuda ----------
+  var FAQ = [
+    ["Recebimentos", [
+      ["Quando o dinheiro de uma venda cai?", "Depende da forma de pagamento. Pix cai na hora, débito no dia útil seguinte, crédito à vista em 30 dias e crédito parcelado em uma parcela a cada 30 dias.", "agenda", "Ver a agenda de recebíveis"],
+      ["Por que recebi menos do que vendi?", "Porque a taxa da venda já vem descontada. Abra a venda para ver o valor bruto, a taxa cobrada e o líquido, e compare com a sua tabela.", "taxas", "Ver minhas taxas"],
+      ["O que significa previsto, hoje e recebido?", "Previsto é o que ainda vai cair, hoje é o que cai no dia e recebido é o que já entrou na sua conta.", "agenda", "Ver a agenda de recebíveis"],
+      ["Como confiro se o que entrou está certo?", "O extrato mostra cada lançamento e o saldo depois dele. Cada lançamento leva à venda de origem.", "extrato", "Abrir o extrato"]]],
+    ["Antecipação", [
+      ["Quanto custa antecipar?", "A taxa é de 1,99% ao mês, proporcional aos dias que faltam para cada parcela. O custo aparece em reais antes de você confirmar.", "antecipacao", "Simular antecipação"],
+      ["Posso antecipar só algumas parcelas?", "Pode. Escolha parcelas, um dia inteiro ou tudo até uma data.", "antecipacao", "Simular antecipação"],
+      ["Dá para desfazer uma antecipação?", "Não. Depois de confirmada, ela não pode ser desfeita. Por isso o custo e o valor que entra aparecem antes da confirmação.", null, null]]],
+    ["Conta e acesso", [
+      ["Esqueci minha senha. O que faço?", "Na tela de entrar, use \"Esqueci minha senha\". Enviamos um link por e-mail para você criar uma senha nova.", null, null],
+      ["Como troco a conta bancária de recebimento?", "A troca passa por conferência do atendimento, para proteger o seu dinheiro. Fale com a gente com o CNPJ da loja em mãos.", "conta", "Ver minha conta"],
+      ["Como altero os dados da loja?", "Nome, razão social e endereço são alterados pelo atendimento, que confere os documentos.", "conta", "Ver minha conta"]]]
+  ];
+  var faqOpen = {}, faqQuery = "";
+  function norm(t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  function renderAjuda(focusId) {
+    var box = $("ajuda-lista"), shown = 0, q = norm(faqQuery.trim());
+    box.textContent = "";
+    FAQ.forEach(function (g, gi) {
+      var items = g[1].map(function (it, i) { return { it: it, id: gi + "-" + i }; }).filter(function (x) { return !q || norm(x.it[0] + " " + x.it[1]).indexOf(q) !== -1; });
+      if (!items.length) return;
+      box.appendChild(el("div", "faq-g", g[0]));
+      items.forEach(function (x) {
+        shown++;
+        var open = !!faqOpen[x.id], row = el("button", "day-row faq-q"); row.type = "button"; row.id = "faq-" + x.id;
+        row.setAttribute("aria-expanded", String(open)); row.setAttribute("aria-controls", "faq-a-" + x.id);
+        var chev = icon("i-chev"); chev.setAttribute("class", "chev"); row.appendChild(chev);
+        var nm = el("span", "day-nm"); nm.appendChild(el("b", null, x.it[0])); row.appendChild(nm);
+        row.addEventListener("click", function () { faqOpen[x.id] = !open; renderAjuda("faq-" + x.id); });
+        box.appendChild(row);
+        var a = el("div", "faq-a"); a.id = "faq-a-" + x.id; a.hidden = !open;
+        a.appendChild(el("p", null, x.it[1]));
+        if (x.it[2]) { var b = el("button", "link", x.it[3]); b.type = "button"; b.setAttribute("data-go", x.it[2]); a.appendChild(b); }
+        box.appendChild(a);
+      });
+    });
+    box.hidden = shown === 0; $("ajuda-vazio").hidden = shown > 0;
+    if (focusId && $(focusId)) $(focusId).focus();
+  }
+  $("ajuda-busca").addEventListener("input", function (e) { faqQuery = e.target.value; renderAjuda(); });
+  $("ajuda-limpar").addEventListener("click", function () { faqQuery = ""; $("ajuda-busca").value = ""; renderAjuda("ajuda-busca"); });
+  document.querySelectorAll("[data-copy]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var text = $(b.getAttribute("data-copy")).textContent;
+      var done = function () { toast("Copiado: " + text); };
+      var fallback = function () { var r = document.createRange(); r.selectNodeContents($(b.getAttribute("data-copy"))); var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r); toast("Selecionado. Use Ctrl+C para copiar."); };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
+    });
+  });
+
   // ---------- Validação ----------
   function setError(inputId, msg) {
     var input = $(inputId), err = $(inputId + "-erro");
@@ -2076,7 +2402,7 @@ tbody tr:hover td { background: var(--background); }
       showSkeleton(700);
     }, 900);
   });
-  $("entrar-esqueci").addEventListener("click", function () { toast("A recuperação de senha ainda não foi prototipada."); });
+  $("entrar-esqueci").addEventListener("click", function () { location.hash = "recuperar-senha"; });
 
   // ---------- Criar conta ----------
   function checkReqs() {
@@ -2087,7 +2413,9 @@ tbody tr:hover td { background: var(--background); }
   }
   $("cad-senha").addEventListener("input", checkReqs);
 
+  var cadStep = 1;
   function setStep(n, focus) {
+    if (n < 3) cadStep = n;
     $("form-passo1").hidden = n !== 1;
     $("form-passo2").hidden = n !== 2;
     $("cad-analise").hidden = n !== 3;
@@ -2184,10 +2512,12 @@ tbody tr:hover td { background: var(--background); }
   });
 
   // ---------- Rotas ----------
-  var VIEWS = ["entrar", "criar-conta", "cadastro-em-analise", "inicio", "agenda", "antecipacao", "venda", "extrato", "vendas", "taxas", "conta"];
+  var VIEWS = ["entrar", "criar-conta", "cadastro-em-analise", "inicio", "agenda", "antecipacao", "venda", "extrato", "vendas", "taxas", "conta", "ajuda", "recuperar-senha", "nao-encontrada", "sessao-expirada", "fora-do-ar", "termos", "privacidade"];
+  var lastView = "entrar";
   function route() {
     var name = location.hash.replace("#", "");
-    if (VIEWS.indexOf(name) === -1) name = "entrar";
+    if (!name) name = "entrar";
+    if (VIEWS.indexOf(name) === -1) name = "nao-encontrada";
     if (drawer.open) drawer.close();
     document.querySelectorAll("[data-view]").forEach(function (v) { v.hidden = v.getAttribute("data-view").split(" ").indexOf(name) === -1; });
     document.querySelectorAll("[data-page]").forEach(function (pg) { pg.hidden = pg.getAttribute("data-page") !== name; });
@@ -2202,8 +2532,15 @@ tbody tr:hover td { background: var(--background); }
     if (name === "extrato") renderExtrato();
     if (name === "vendas") renderVendas();
     if (name === "taxas" || name === "conta") renderTaxas();
-    if (name === "criar-conta") setStep(1, false);
-    if (name === "cadastro-em-analise") setStep(3, true);
+    if (name === "ajuda") renderAjuda();
+    if (name === "recuperar-senha") { $("rec-email").value = $("entrar-email").value; setRec(1, false); }
+    if (name === "termos" || name === "privacidade") { if (lastView !== "termos" && lastView !== "privacidade") legalBack = lastView === "nao-encontrada" ? "entrar" : lastView; setLegal(name, lastView === "termos" || lastView === "privacidade"); }
+    if (name === "nao-encontrada") $("err-404-t").focus();
+    if (name === "sessao-expirada") $("err-sessao-t").focus();
+    if (name === "fora-do-ar") $("err-fora-t").focus();
+    lastView = name;
+    if (name === "criar-conta") setStep(cadStep, false);
+    if (name === "cadastro-em-analise") { setStep(3, true); cadStep = 1; }
     window.scrollTo(0, 0);
   }
   window.addEventListener("hashchange", route);
