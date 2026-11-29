@@ -409,6 +409,31 @@ tbody tr:hover td { background: var(--background); }
   .saldo { text-align: left; }
 }
 
+.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.dl > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 2px 16px; padding: 12px 20px; border-top: 1px solid var(--border); }
+.dl > div:first-child { border-top: 0; }
+.dl .dt { color: var(--muted-foreground); font-size: 13px; }
+.dl .dd { min-width: 0; overflow-wrap: anywhere; }
+.rate b { display: block; font-weight: 500; }
+.rate span { display: block; font-size: 12px; color: var(--muted-foreground); font-family: var(--font-sans); letter-spacing: 0; }
+.pwform { padding: 16px 20px 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 16px; }
+.pwform > * { max-width: 380px; }
+@media (max-width: 479px) {
+  .dl > div { grid-template-columns: minmax(0, 1fr); }
+  .tbl-hist th:nth-child(3), .tbl-hist td:nth-child(3), .tbl-hist th:nth-child(4), .tbl-hist td:nth-child(4), .tbl-hist th:nth-child(6), .tbl-hist td:nth-child(6) { display: none; }
+  .tbl-taxas th, .tbl-taxas td { padding-left: 8px; padding-right: 8px; white-space: normal; }
+  .tbl-taxas th:first-child, .tbl-taxas td:first-child { padding-left: 16px; }
+  .tbl-taxas th:last-child, .tbl-taxas td:last-child { padding-right: 16px; }
+}
+.more { display: block; width: 100%; padding: 12px 20px; border: 0; border-top: 1px solid var(--border); background: transparent; color: inherit; font-weight: 500; text-align: center; }
+.more:hover { background: var(--background); }
+.chipline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--card); align-self: flex-start; font-size: 13px; }
+.only-sm { display: none; }
+@media (max-width: 479px) {
+  .only-sm { display: block; }
+  .tbl-vd th:nth-child(3), .tbl-vd td:nth-child(3) { display: none; }
+}
+
 /* Simulador */
 .sim { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); align-items: start; }
 .sim-mode { padding: 20px; display: flex; flex-direction: column; gap: 12px; border-bottom: 1px solid var(--border); }
@@ -688,13 +713,13 @@ tbody tr:hover td { background: var(--background); }
 </div>
 
 <!-- INÍCIO -->
-<div id="view-inicio" class="shell" data-view="inicio agenda antecipacao venda extrato" hidden>
+<div id="view-inicio" class="shell" data-view="inicio agenda antecipacao venda extrato vendas taxas conta" hidden>
   <aside class="side" aria-label="Menu">
     <a class="brandline" href="#inicio" aria-label="Portal do Lojista, início"><span class="logo"><svg aria-hidden="true"><use href="#logo-per"/></svg></span><span class="sep"></span><span class="pname">Portal do Lojista</span></a>
     <nav class="nav" aria-label="Principal">
       <button type="button" data-go="inicio" aria-current="page"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Início</button>
       <button type="button" data-go="agenda"><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg>Agenda de recebíveis</button>
-      <button type="button" data-soon="A tela de vendas ainda não foi prototipada."><svg class="ico" aria-hidden="true"><use href="#i-card"/></svg>Vendas</button>
+      <button type="button" data-go="vendas"><svg class="ico" aria-hidden="true"><use href="#i-card"/></svg>Vendas</button>
       <button type="button" data-go="antecipacao"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>Antecipação</button>
       <button type="button" data-go="extrato"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Extrato</button>
       <span class="nav-label">Suporte</span>
@@ -789,7 +814,7 @@ tbody tr:hover td { background: var(--background); }
                 <h2 id="vendas-titulo">Últimas vendas</h2>
                 <p class="sub">Hoje</p>
               </div>
-              <button type="button" class="btn btn-outline btn-sm" data-soon="A tela de vendas ainda não foi prototipada.">Ver todas</button>
+              <button type="button" class="btn btn-outline btn-sm" data-go="vendas">Ver todas</button>
             </div>
             <div class="tbl-wrap" id="vendas-wrap">
               <table aria-labelledby="vendas-titulo" style="min-width:600px">
@@ -877,10 +902,15 @@ tbody tr:hover td { background: var(--background); }
     <main class="page gutter page-in" data-page="antecipacao" hidden>
       <div class="page-head">
         <div>
-          <h1>Simular antecipação</h1>
+          <h1>Antecipação</h1>
           <p>Escolha o que antecipar e veja o custo antes de confirmar.</p>
         </div>
         <span class="badge badge-sim">Simulado: sem dinheiro real</span>
+      </div>
+
+      <div class="seg seg-left" role="radiogroup" aria-label="Antecipação">
+        <label><input type="radio" name="simaba" id="sim-aba-simular" value="simular" checked><span>Simular</span></label>
+        <label><input type="radio" name="simaba" id="sim-aba-hist" value="hist"><span>Antecipações feitas</span></label>
       </div>
 
       <div class="sim" id="sim-form">
@@ -944,10 +974,159 @@ tbody tr:hover td { background: var(--background); }
         </div>
       </section>
 
+      <section class="block" id="sim-hist" aria-labelledby="hist-t" hidden>
+        <div class="block-head">
+          <div><h2 id="hist-t">Antecipações feitas</h2><p class="sub" id="hist-resumo"></p></div>
+        </div>
+        <div class="tbl-wrap" id="hist-tabela"></div>
+        <div class="empty" id="hist-vazio" hidden>
+          <svg aria-hidden="true"><use href="#i-bolt"/></svg>
+          <b>Nenhuma antecipação ainda</b>
+          <span>Quando você antecipar parcelas, cada pedido aparece aqui com o valor e o custo.</span>
+        </div>
+        <div class="block-foot">Simulado: sem dinheiro real.</div>
+      </section>
+
       <div class="sim-bar" id="sim-bar">
         <div><span class="muted" style="font-size:12px">Você recebe hoje</span><b class="fig" id="sim-liquido-m">R$ 0,00</b><span class="muted" style="font-size:12px;display:block" id="sim-custo-m"></span></div>
         <button type="button" class="btn btn-primary" id="sim-confirmar-m" disabled>Confirmar</button>
       </div>
+    </main>
+
+    <main class="page gutter page-in" data-page="taxas" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Minhas taxas</h1>
+          <p>Quanto é descontado de cada venda, por forma de pagamento e bandeira.</p>
+        </div>
+        <span class="badge badge-ok" id="tx-vigente"></span>
+      </div>
+      <section class="block" aria-labelledby="tx-atual-t">
+        <div class="block-head">
+          <div>
+            <h2 id="tx-atual-t">Tabela vigente</h2>
+            <p class="sub">Vale para as vendas feitas a partir da data de início. Vendas antigas seguem a tabela da época.</p>
+          </div>
+        </div>
+        <div class="tbl-wrap" id="tx-atual"></div>
+        <div class="block-foot">O valor ao lado de cada taxa mostra quanto entra na sua conta a cada R$ 100,00 vendidos.</div>
+      </section>
+      <section class="block" aria-labelledby="tx-ant-t">
+        <div class="block-head">
+          <div>
+            <h2 id="tx-ant-t">Antecipação</h2>
+            <p class="sub">Para receber antes do prazo</p>
+          </div>
+          <button type="button" class="btn btn-outline btn-sm" data-go="antecipacao">Simular antecipação</button>
+        </div>
+        <div class="dl">
+          <div><span class="dt">Taxa</span><span class="dd num">1,99% ao mês</span></div>
+          <div><span class="dt">Como é cobrada</span><span class="dd">Proporcional aos dias que faltam para cada parcela. Antecipar uma parcela que cairia em 15 dias custa metade de um mês.</span></div>
+        </div>
+      </section>
+      <section class="block" aria-label="Tabelas anteriores">
+        <div id="tx-antigas"></div>
+      </section>
+    </main>
+
+    <main class="page gutter page-in" data-page="conta" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Minha conta</h1>
+          <p>Dados da loja, conta de recebimento e acesso.</p>
+        </div>
+      </div>
+      <section class="block" aria-labelledby="ct-loja-t">
+        <div class="block-head"><div><h2 id="ct-loja-t">Dados da loja</h2><p class="sub">Para alterar estes dados, fale com o atendimento.</p></div></div>
+        <div class="dl" style="border-top:1px solid var(--border)">
+          <div><span class="dt">Nome da loja</span><span class="dd">Ateliê Carla</span></div>
+          <div><span class="dt">Razão social</span><span class="dd">Carla Mendes Confecções Ltda.</span></div>
+          <div><span class="dt">CNPJ</span><span class="dd num">12.345.678/0001-90</span></div>
+          <div><span class="dt">Endereço</span><span class="dd">Rua das Acácias, 214, Centro, Belo Horizonte, MG</span></div>
+        </div>
+      </section>
+      <section class="block" aria-labelledby="ct-banco-t">
+        <div class="block-head"><div><h2 id="ct-banco-t">Conta de recebimento</h2><p class="sub">É para esta conta que o seu dinheiro vai. A troca passa por conferência do atendimento.</p></div></div>
+        <div class="dl" style="border-top:1px solid var(--border)">
+          <div><span class="dt">Banco</span><span class="dd">Banco Exemplo S.A. (000)</span></div>
+          <div><span class="dt">Agência e conta</span><span class="dd num">0001 · •••••42-7</span></div>
+          <div><span class="dt">Titular</span><span class="dd">Carla Mendes Confecções Ltda.</span></div>
+        </div>
+      </section>
+      <section class="block" aria-labelledby="ct-acesso-t">
+        <div class="block-head">
+          <div><h2 id="ct-acesso-t">Acesso</h2><p class="sub">Quem entra no portal por esta conta</p></div>
+          <button type="button" class="btn btn-outline btn-sm" id="ct-senha-btn" aria-expanded="false" aria-controls="ct-senha-form">Alterar senha</button>
+        </div>
+        <div class="dl" style="border-top:1px solid var(--border)">
+          <div><span class="dt">Nome</span><span class="dd">Carla Mendes</span></div>
+          <div><span class="dt">E-mail</span><span class="dd">carla@ateliecarla.com.br</span></div>
+          <div><span class="dt">Senha</span><span class="dd" id="ct-senha-info">Alterada pela última vez em 02/09/2026</span></div>
+        </div>
+        <form class="pwform" id="ct-senha-form" novalidate hidden>
+          <div class="field">
+            <label for="ct-atual">Senha atual</label>
+            <input class="input" id="ct-atual" name="password" type="password" autocomplete="current-password" aria-describedby="ct-atual-erro">
+            <span class="err" id="ct-atual-erro" hidden></span>
+          </div>
+          <div class="field">
+            <label for="ct-nova">Nova senha</label>
+            <input class="input" id="ct-nova" name="new-password" type="password" autocomplete="new-password" aria-describedby="ct-nova-reqs ct-nova-erro">
+            <ul class="reqs" id="ct-nova-reqs">
+              <li data-req="len">8 caracteres ou mais</li>
+              <li data-req="num">1 número</li>
+              <li data-req="up">1 letra maiúscula</li>
+            </ul>
+            <span class="err" id="ct-nova-erro" hidden></span>
+          </div>
+          <div class="field">
+            <label for="ct-conf">Repita a nova senha</label>
+            <input class="input" id="ct-conf" name="new-password-confirm" type="password" autocomplete="new-password" aria-describedby="ct-conf-erro">
+            <span class="err" id="ct-conf-erro" hidden></span>
+          </div>
+          <div class="actions" style="justify-content:flex-start">
+            <button type="submit" class="btn btn-primary" id="ct-salvar">Salvar nova senha</button>
+            <button type="button" class="btn btn-outline" id="ct-cancelar">Cancelar</button>
+          </div>
+        </form>
+      </section>
+      <section class="block" aria-labelledby="ct-taxas-t">
+        <div class="block-head">
+          <div><h2 id="ct-taxas-t">Taxas</h2><p class="sub" id="ct-taxas-sub"></p></div>
+          <button type="button" class="btn btn-outline btn-sm" data-go="taxas">Ver minhas taxas</button>
+        </div>
+      </section>
+    </main>
+
+    <main class="page gutter page-in" data-page="vendas" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Vendas</h1>
+          <p id="vd-resumo"></p>
+        </div>
+      </div>
+      <div class="filters">
+        <div class="seg seg-left" role="radiogroup" aria-label="Período">
+          <label><input type="radio" name="vdperiodo" id="vdp-hoje" value="hoje" checked><span>Hoje</span></label>
+          <label><input type="radio" name="vdperiodo" id="vdp-mes" value="mes"><span>Novembro</span></label>
+        </div>
+        <div class="seg seg-left" role="radiogroup" aria-label="Forma de pagamento">
+          <label><input type="radio" name="vdforma" id="vdf-todas" value="todas" checked><span>Todas</span></label>
+          <label><input type="radio" name="vdforma" id="vdf-credito" value="credito"><span>Crédito</span></label>
+          <label><input type="radio" name="vdforma" id="vdf-debito" value="debito"><span>Débito</span></label>
+          <label><input type="radio" name="vdforma" id="vdf-pix" value="pix"><span>Pix</span></label>
+        </div>
+      </div>
+      <section class="block" aria-label="Lista de vendas">
+        <div id="vd-lista"></div>
+        <div class="empty" id="vd-vazio" style="border-top:0" hidden>
+          <svg aria-hidden="true"><use href="#i-card"/></svg>
+          <b id="vd-vazio-t"></b>
+          <span id="vd-vazio-d"></span>
+          <button type="button" class="btn btn-outline btn-sm" id="vd-limpar" style="margin-top:10px">Ver todas as vendas</button>
+        </div>
+        <div class="block-foot">Bruto é o que o cliente pagou. Líquido é o que entra na sua conta, com a taxa já descontada.</div>
+      </section>
     </main>
 
     <main class="page gutter page-in" data-page="venda" hidden>
@@ -965,7 +1144,7 @@ tbody tr:hover td { background: var(--background); }
         </div>
         <section class="block trio" aria-label="Valores da venda">
           <div><span class="k">Bruto</span><span class="v fig" id="venda-bruto">R$ 0,00</span><span class="s">Valor que o cliente pagou</span></div>
-          <div><span class="k">Taxa</span><span class="v fig" id="venda-taxa">R$ 0,00</span><span class="s" id="venda-taxa-sub"></span></div>
+          <div><span class="k">Taxa</span><span class="v fig" id="venda-taxa">R$ 0,00</span><span class="s" id="venda-taxa-sub"></span><span class="s" id="venda-taxa-tab"></span><span class="badge badge-ok" style="align-self:flex-start;margin-top:6px">Confere com a tabela</span><button type="button" class="link" data-go="taxas" style="align-self:flex-start;margin-top:6px">Ver minhas taxas</button></div>
           <div><span class="k">Líquido</span><span class="v fig" id="venda-liquido">R$ 0,00</span><span class="s">Valor que entra na sua conta</span></div>
         </section>
         <section class="block" aria-labelledby="venda-parc-t">
@@ -981,7 +1160,7 @@ tbody tr:hover td { background: var(--background); }
               <tbody id="venda-parcelas"></tbody>
             </table>
           </div>
-          <div class="block-foot foot-row"><span id="venda-nota"></span><button type="button" class="link" data-go="extrato">Ver lançamentos no extrato</button></div>
+          <div class="block-foot foot-row"><span id="venda-nota"></span><button type="button" class="link" id="venda-extrato">Ver lançamentos desta venda no extrato</button><span id="venda-sem-lanc" hidden>Esta venda ainda não tem lançamentos no extrato.</span></div>
         </section>
       </div>
       <section class="block" id="venda-vazia" hidden>
@@ -1002,6 +1181,7 @@ tbody tr:hover td { background: var(--background); }
         </div>
         <div class="saldo"><span class="muted" style="font-size:13px">Saldo hoje</span><span class="v fig" id="ex-saldo">R$ 0,00</span></div>
       </div>
+      <div class="chipline" id="ex-venda" hidden><span id="ex-venda-t"></span><button type="button" class="link" id="ex-venda-x">Ver todos os lançamentos</button></div>
       <div class="seg seg-left" role="radiogroup" aria-label="Filtrar lançamentos">
         <label><input type="radio" name="exfiltro" id="exf-todos" value="todos" checked><span>Todos</span></label>
         <label><input type="radio" name="exfiltro" id="exf-entradas" value="entradas"><span>Entradas</span></label>
@@ -1022,6 +1202,8 @@ tbody tr:hover td { background: var(--background); }
 
   <div class="menu" id="user-menu" popover>
     <div class="menu-head"><b>Carla Mendes</b>carla@ateliecarla.com.br</div>
+    <button type="button" data-go="conta">Minha conta</button>
+    <button type="button" data-go="taxas">Minhas taxas</button>
     <button type="button" id="sair">Sair</button>
   </div>
 
@@ -1034,7 +1216,7 @@ tbody tr:hover td { background: var(--background); }
       <span class="nav-label">Portal do Lojista</span>
       <button type="button" data-go="inicio" aria-current="page" data-close><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg>Início</button>
       <button type="button" data-go="agenda" data-close><svg class="ico" aria-hidden="true"><use href="#i-cal"/></svg>Agenda de recebíveis</button>
-      <button type="button" data-close data-soon="A tela de vendas ainda não foi prototipada."><svg class="ico" aria-hidden="true"><use href="#i-card"/></svg>Vendas</button>
+      <button type="button" data-go="vendas" data-close><svg class="ico" aria-hidden="true"><use href="#i-card"/></svg>Vendas</button>
       <button type="button" data-go="antecipacao" data-close><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>Antecipação</button>
       <button type="button" data-go="extrato" data-close><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Extrato</button>
       <span class="nav-label">Suporte</span>
@@ -1098,6 +1280,24 @@ tbody tr:hover td { background: var(--background); }
   // Vendas brutas por dia em novembro (1 a 25), em reais.
   var DAILY = [1210, 1380, 1490, 1120, 1650, 1720, 980, 1430, 1560, 1610, 1340, 1790, 1880, 1050, 1470, 1620, 1580, 1390, 1910, 2040, 1487, 1530, 1700, 1643, 1840];
   var SCALE = 250000; // degrau do topo do eixo do gráfico da semana: R$ 2.500,00
+  // Tabelas de taxas, em centésimos de %: [Visa e Mastercard, Elo e Hipercard]. No produto, o backoffice
+  // mantém as versões e o core aplica a vigente na data da venda; aqui elas só deixam os números coerentes.
+  var TABLES = [
+    { from: new Date(2026, 8, 1), label: "Vigente desde 01/09/2026", rows: { deb: [149, 169], avista: [289, 309], p2a6: [370, 390], p7a12: [420, 440], pix: 100 } },
+    { from: new Date(2026, 2, 1), label: "01/03/2026 a 31/08/2026", rows: { deb: [169, 189], avista: [309, 329], p2a6: [390, 410], p7a12: [440, 460], pix: 120 } }
+  ];
+  function tableFor(dt) { return dt >= TABLES[0].from ? TABLES[0] : TABLES[1]; }
+  function rateKey(type, n) { return type === "Pix" ? "pix" : type === "Débito" ? "deb" : n <= 1 ? "avista" : n <= 6 ? "p2a6" : "p7a12"; }
+  function rateBp(brand, type, n, dt) { var r = tableFor(dt).rows[rateKey(type, n)]; return typeof r === "number" ? r : r[brand === "Visa" || brand === "Mastercard" ? 0 : 1]; }
+  function bpText(bp) { return (bp / 100).toFixed(2).replace(".", ",") + "%"; }
+  function saleType(brand, label) { return brand === "Pix" ? "Pix" : /Débito/.test(label) ? "Débito" : "Crédito"; }
+  function saleN(label) { var m = /(\d+)x/.exec(label); return m ? Number(m[1]) : 1; }
+  WEEKS.forEach(function (w) { w.days.forEach(function (d) { d.items.forEach(function (it) {
+    var q = it[4].split("/"), pg = parcelGross(it), bp = rateBp(it[0], it[1], parcelN(it), new Date(2026, Number(q[1]) - 1, Number(q[0])));
+    it[3] = pg - Math.round(pg * bp / 10000);
+  }); }); });
+  SALES.forEach(function (v) { var bp = rateBp(v[1], saleType(v[1], v[2]), saleN(v[2]), new Date(2026, 10, 25)); v[4] = v[3] - Math.round(v[3] * bp / 10000); v[5] = bpText(bp); });
+
   var STATE = { liquidado: ["Recebido", "badge badge-ok", "is-done"], hoje: ["Hoje", "badge badge-today", ""], previsto: ["Previsto", "badge", ""] };
   var CHIP = { Visa: "VISA", Mastercard: "MC", Elo: "ELO", Hipercard: "HIPER", Pix: "PIX", "Antecipação": "ANT" };
 
@@ -1363,10 +1563,40 @@ tbody tr:hover td { background: var(--background); }
   });
 
   // ---------- Simulador de antecipação ----------
-  var simMode = "escolher", simPick = {}, simUntil = null, simDone = null, simBusy = false, simOpen = {}, simError = false;
+  var simMode = "escolher", simPick = {}, simUntil = null, simDone = null, simBusy = false, simOpen = {}, simError = false, simTab = "simular";
+  var HIST = [{ date: "12/11/2026", n: 3, sum: 124000, cost: 987 }, { date: "28/10/2026", n: 5, sum: 231550, cost: 2304 }];
+  function renderHist() {
+    var rows = scenario === "vazio" ? [] : HIST, box = $("hist-tabela");
+    box.textContent = "";
+    box.hidden = !rows.length; $("hist-vazio").hidden = !!rows.length;
+    $("hist-resumo").textContent = rows.length ? rows.length + (rows.length === 1 ? " antecipação" : " antecipações") + " · custo total " + money(rows.reduce(function (a, h) { return a + h.cost; }, 0)) : "";
+    if (!rows.length) return;
+    var table = el("table", "tbl-hist"), thead = el("thead"), hr = el("tr"), tb = el("tbody");
+    [["Data", ""], ["Parcelas", ""], ["Valor das parcelas", "r"], ["Custo", "r"], ["Você recebeu", "r"], ["Situação", ""]].forEach(function (h) { var th = el("th", h[1], h[0]); th.scope = "col"; hr.appendChild(th); });
+    thead.appendChild(hr); table.appendChild(thead);
+    rows.forEach(function (h) {
+      var tr = el("tr");
+      tr.appendChild(el("td", "num", h.date));
+      tr.appendChild(el("td", null, h.n + (h.n === 1 ? " parcela" : " parcelas")));
+      tr.appendChild(el("td", "r num", money(h.sum)));
+      tr.appendChild(el("td", "r num muted", money(h.cost)));
+      tr.appendChild(el("td", "r num", money(h.sum - h.cost)));
+      var st = el("td"); st.appendChild(el("span", "badge badge-sim", h.session ? "Simulada hoje" : "Simulada")); tr.appendChild(st);
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb); box.appendChild(table);
+  }
+  document.querySelectorAll('input[name="simaba"]').forEach(function (r) { r.addEventListener("change", function () { simTab = r.value; renderSim(r.id); }); });
   function simIsSel(q) { return simMode === "tudo" ? (simUntil !== null && q.ahead <= simUntil) : !!simPick[q.id]; }
   function checkbox(id, checked, disabled) { var c = document.createElement("input"); c.type = "checkbox"; c.id = id; c.checked = checked; c.disabled = disabled; return c; }
   function renderSim(focusId) {
+    $("sim-hist").hidden = simTab !== "hist";
+    if (simTab === "hist") {
+      $("sim-form").hidden = true; $("sim-bar").hidden = true; $("sim-vazio").hidden = true; $("sim-feito").hidden = true;
+      renderHist();
+      if (focusId && $(focusId)) $(focusId).focus();
+      return;
+    }
     var parcels = futureParcels(), has = parcels.length > 0;
     $("sim-form").hidden = !!simDone || !has;
     $("sim-bar").hidden = !!simDone || !has;
@@ -1481,6 +1711,7 @@ tbody tr:hover td { background: var(--background); }
       var today = WEEK.filter(function (d) { return d.state === "hoje"; })[0];
       today.items.push(["Antecipação", "Antecipado", sel.length + (sel.length === 1 ? " parcela" : " parcelas"), sum - cost, "25/11", sum]);
       simDone = { n: sel.length, sum: sum, cost: cost, net: sum - cost };
+      HIST.unshift({ date: "25/11/2026", n: sel.length, sum: sum, cost: cost, session: true });
       simPick = {}; simUntil = null; simBusy = false;
       b1.classList.remove("is-busy"); b2.classList.remove("is-busy");
       busy(b1, false, "Confirmar antecipação"); busy(b2, false, "Confirmar");
@@ -1496,7 +1727,7 @@ tbody tr:hover td { background: var(--background); }
 
   // ---------- Detalhe da venda ----------
   var TODAY = new Date(2026, 10, 25), currentSale = null;
-  var BACK = { inicio: "Início", agenda: "Agenda de recebíveis", extrato: "Extrato" };
+  var BACK = { inicio: "Início", agenda: "Agenda de recebíveis", extrato: "Extrato", vendas: "Vendas" };
   function parseDM(dm) { var q = dm.split("/"); return new Date(2026, Number(q[1]) - 1, Number(q[0])); }
   function two(n) { return ("0" + n).slice(-2); }
   function fmtDMY(dt) { return two(dt.getDate()) + "/" + two(dt.getMonth() + 1) + "/" + dt.getFullYear(); }
@@ -1513,18 +1744,22 @@ tbody tr:hover td { background: var(--background); }
     for (var k = 1; k <= n; k++) ps.push({ label: n > 1 ? k + " de " + n : "À vista", date: addMonths(due, k - idx), state: k < idx ? "liquidado" : k === idx ? d.state : "previsto", gross: pg, fee: fee, net: it[3] });
     var sd = parseDM(it[4]);
     return { title: "Venda de " + it[4], sub: it[0] + " " + method(it[1], n) + " · " + fmtDMY(sd) + ", " + two(9 + it[5] % 9) + ":" + two(it[5] % 60),
-      gross: it[5], fee: fee * n, net: it[3] * n, rate: pct(fee, pg), table: it[4], parcels: ps, note: "" };
+      gross: it[5], fee: fee * n, net: it[3] * n, rate: bpText(rateBp(it[0], it[1], n, sd)), table: tableFor(sd).label, parcels: ps, note: "", kind: method(it[1], n), match: { date: it[4], gross: it[5], brand: it[0] } };
   }
-  // Monta a venda a partir de uma venda de hoje. O resíduo da divisão fica na 1ª parcela.
-  function saleFromToday(v) {
+  // Monta a venda a partir de uma linha da lista de vendas. O resíduo da divisão fica na 1ª parcela.
+  function saleFromToday(v, dt) {
+    dt = dt || TODAY;
+    var isToday = dt.getTime() === TODAY.getTime(), dm = two(dt.getDate()) + "/" + two(dt.getMonth() + 1);
     var m = /(\d+)x/.exec(v[2]), n = m ? Number(m[1]) : 1, pg = Math.floor(v[3] / n), pn = Math.floor(v[4] / n), ps = [];
     for (var k = 1; k <= n; k++) {
       var g = k === 1 ? v[3] - pg * (n - 1) : pg, nt = k === 1 ? v[4] - pn * (n - 1) : pn;
-      var date = v[1] === "Pix" ? TODAY : v[2] === "Débito" ? new Date(2026, 10, 26) : addMonths(TODAY, k);
-      ps.push({ label: n > 1 ? k + " de " + n : "À vista", date: date, state: v[1] === "Pix" ? "liquidado" : "previsto", gross: g, fee: g - nt, net: nt });
+      var date = v[1] === "Pix" ? dt : v[2] === "Débito" ? new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1) : addMonths(dt, k);
+      var st = v[1] === "Pix" || date < TODAY ? "liquidado" : date.getTime() === TODAY.getTime() ? "hoje" : "previsto";
+      ps.push({ label: n > 1 ? k + " de " + n : "À vista", date: date, state: st, gross: g, fee: g - nt, net: nt });
     }
-    var kind = v[1] === "Pix" ? "Pix" : v[1] + " " + v[2].toLowerCase();
-    return { title: "Venda de hoje, " + v[0], sub: kind + " · " + fmtDMY(TODAY) + ", " + v[0], gross: v[3], fee: v[3] - v[4], net: v[4], rate: v[5], table: "25/11", parcels: ps,
+    var kind = v[1] === "Pix" ? "Pix" : v[2].toLowerCase();
+    return { title: isToday ? "Venda de hoje, " + v[0] : "Venda de " + dm + ", " + v[0], sub: (v[1] === "Pix" ? "Pix" : v[1] + " " + kind) + " · " + fmtDMY(dt) + ", " + v[0],
+      gross: v[3], fee: v[3] - v[4], net: v[4], rate: v[5], table: tableFor(dt).label, parcels: ps, kind: kind, match: null,
       note: n > 1 && v[3] % n ? "A divisão não é exata: a diferença de centavos fica na 1ª parcela." : "" };
   }
   function openSale(sale, back) { currentSale = sale; currentSale.back = back; location.hash = "venda"; }
@@ -1540,7 +1775,10 @@ tbody tr:hover td { background: var(--background); }
     $("venda-sub").textContent = v.sub;
     $("venda-bruto").textContent = money(v.gross);
     $("venda-taxa").textContent = money(v.fee);
-    $("venda-taxa-sub").textContent = v.rate + " · tabela vigente em " + v.table;
+    $("venda-taxa-sub").textContent = v.rate + " do valor bruto";
+    $("venda-taxa-tab").textContent = (v.table.indexOf("Vigente") === 0 ? "Tabela v" + v.table.slice(1) : "Tabela de " + v.table) + ": " + v.rate + " para " + v.kind;
+    var lanc = v.match ? ledger().filter(matchRow(v.match)).length : 0;
+    $("venda-extrato").hidden = !lanc; $("venda-sem-lanc").hidden = !!lanc;
     $("venda-liquido").textContent = money(v.net);
     var done = v.parcels.filter(function (q) { return q.state === "liquidado"; }).length;
     $("venda-parc-sub").textContent = v.parcels.length === 1 ? "Pagamento em uma vez" : done + " de " + v.parcels.length + " recebidas";
@@ -1559,7 +1797,8 @@ tbody tr:hover td { background: var(--background); }
   }
 
   // ---------- Extrato ----------
-  var exFilter = "todos", exOpen = { qua: true };
+  var exFilter = "todos", exOpen = { qua: true }, exSale = null;
+  function matchRow(m) { return function (r) { return !!r.it && r.it[4] === m.date && r.it[5] === m.gross && r.it[0] === m.brand; }; }
   function signed(v) { return (v < 0 ? "− " : "+ ") + money(Math.abs(v)); }
   function ledger() {
     var rows = [], bal = 0;
@@ -1583,11 +1822,14 @@ tbody tr:hover td { background: var(--background); }
     var rows = ledger(), box = $("ex-dias"), shown = 0;
     box.textContent = "";
     $("ex-saldo").textContent = money(rows.length ? rows[rows.length - 1].bal : 0);
+    if (scenario === "vazio") exSale = null;
+    $("ex-venda").hidden = !exSale;
+    if (exSale) { $("ex-venda-t").textContent = "Mostrando só os lançamentos da " + exSale.title.charAt(0).toLowerCase() + exSale.title.slice(1); rows = rows.filter(matchRow(exSale.match)); }
     WEEK.slice().reverse().forEach(function (d) {
       var mine = rows.filter(function (r) { return r.day === d && (exFilter === "todos" || (exFilter === "entradas") === (r.val > 0)); });
       if (!mine.length) return;
       shown++;
-      var open = !!exOpen[d.key], sum = mine.reduce(function (a, r) { return a + r.val; }, 0);
+      var open = !!exSale || !!exOpen[d.key], sum = mine.reduce(function (a, r) { return a + r.val; }, 0);
       var row = el("button", "day-row"); row.type = "button"; row.id = "ex-" + d.key;
       row.setAttribute("aria-expanded", String(open)); row.setAttribute("aria-controls", "ex-p-" + d.key);
       var chev = icon("i-chev"); chev.setAttribute("class", "chev"); row.appendChild(chev);
@@ -1604,7 +1846,7 @@ tbody tr:hover td { background: var(--background); }
         mine.slice().reverse().forEach(function (r, i) {
           var tr = el("tr"), td = el("td"), t2 = el("span", "two-line"), nb = el("b"); nb.style.fontWeight = "400";
           if (r.it) nb.appendChild(rowLink(r.desc, "exv-" + d.key + "-" + i, function () { openSale(saleFromParcel(r.day, r.it), "extrato"); })); else nb.textContent = r.desc;
-          t2.appendChild(nb); t2.appendChild(el("span", null, r.sub)); td.appendChild(t2); tr.appendChild(td);
+          t2.appendChild(nb); t2.appendChild(el("span", null, r.sub)); t2.appendChild(el("span", "only-sm num", "Saldo " + money(r.bal))); td.appendChild(t2); tr.appendChild(td);
           tr.appendChild(el("td", "r num" + (r.val < 0 ? " neg" : ""), signed(r.val)));
           tr.appendChild(el("td", "r num muted", money(r.bal)));
           tb.appendChild(tr);
@@ -1626,7 +1868,171 @@ tbody tr:hover td { background: var(--background); }
   document.querySelectorAll('input[name="exfiltro"]').forEach(function (r) {
     r.addEventListener("change", function () { exFilter = r.value; renderExtrato(); });
   });
-  $("ex-limpar").addEventListener("click", function () { exFilter = "todos"; $("exf-todos").checked = true; renderExtrato("exf-todos"); });
+  $("ex-limpar").addEventListener("click", function () { exFilter = "todos"; exSale = null; $("exf-todos").checked = true; renderExtrato("exf-todos"); });
+  $("ex-venda-x").addEventListener("click", function () { exSale = null; renderExtrato("exf-todos"); });
+  $("venda-extrato").addEventListener("click", function () { exSale = currentSale; exFilter = "todos"; $("exf-todos").checked = true; location.hash = "extrato"; });
+
+  // ---------- Vendas ----------
+  var vdPeriod = "hoje", vdForm = "todas", vdOpen = {}, vdShown = 7, MONTH_SALES = null;
+  var WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+  // Vendas fictícias dos dias 1 a 24, geradas para fechar com os totais do mês. Taxa em centésimos de %.
+  var KINDS = [["Visa", "Crédito em 3x", 370], ["Mastercard", "Crédito à vista", 289], ["Visa", "Débito", 149], ["Pix", "Pix", 100], ["Elo", "Crédito em 2x", 370],
+    ["Mastercard", "Crédito em 6x", 420], ["Mastercard", "Débito", 149], ["Visa", "Crédito à vista", 289], ["Hipercard", "Crédito em 4x", 370], ["Elo", "Débito", 149]];
+  function rng(seed) { return function () { seed = seed + 0x6D2B79F5 | 0; var t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function monthSales() {
+    if (MONTH_SALES) return MONTH_SALES;
+    var days = [{ d: 25, sales: SALES }], other = MONTH.count - SALES.length, left = other;
+    var base = DAILY.slice(0, 24).reduce(function (a, b) { return a + b; }, 0);
+    for (var d = 24; d >= 1; d--) {
+      var r = rng(d * 7919), gross = DAILY[d - 1] * 100, n = d === 1 ? left : Math.max(3, Math.round(DAILY[d - 1] / base * other));
+      left -= n;
+      var w = [], tw = 0, times = [], rows = [], used = 0, i;
+      for (i = 0; i < n; i++) { w.push(0.4 + r()); tw += w[i]; times.push(Math.floor(r() * 600)); }
+      times.sort(function (a, b) { return b - a; });
+      for (i = 0; i < n; i++) {
+        var g = i === n - 1 ? gross - used : Math.floor(gross * w[i] / tw), k = KINDS[Math.floor(r() * KINDS.length)], bp = rateBp(k[0], saleType(k[0], k[1]), saleN(k[1]), new Date(2026, 10, d)), fee = Math.round(g * bp / 10000);
+        used += g;
+        rows.push([two(9 + Math.floor(times[i] / 60)) + ":" + two(times[i] % 60), k[0], k[1], g, g - fee, bpText(bp)]);
+      }
+      days.push({ d: d, sales: rows });
+    }
+    MONTH_SALES = days;
+    return days;
+  }
+  function formOk(v) { return vdForm === "todas" || (vdForm === "pix" ? v[1] === "Pix" : vdForm === "debito" ? v[2] === "Débito" : /Crédito/.test(v[2])); }
+  function salesTable(day, rows) {
+    var dt = new Date(2026, 10, day.d), wrap = el("div", "tbl-wrap"), table = el("table", "tbl-day tbl-vd"), thead = el("thead"), hr = el("tr"), tb = el("tbody");
+    [["Venda", ""], ["Bruto", "r"], ["Taxa", "r"], ["Líquido", "r"]].forEach(function (h) { var th = el("th", h[1], h[0]); th.scope = "col"; hr.appendChild(th); });
+    thead.appendChild(hr); table.appendChild(thead);
+    rows.forEach(function (v, i) {
+      var tr = el("tr"), td = el("td"), w = el("span", "pay"), t2 = el("span", "two-line"), nb = el("b");
+      w.appendChild(el("span", "chip", CHIP[v[1]] || v[1]));
+      nb.style.fontWeight = "400";
+      nb.appendChild(rowLink(v[1] === "Pix" ? "Pix" : v[1] + " · " + v[2], "vd-" + day.d + "-" + i, function () { openSale(saleFromToday(v, dt), "vendas"); }));
+      t2.appendChild(nb); t2.appendChild(el("span", "num", v[0]));
+      w.appendChild(t2); td.appendChild(w); tr.appendChild(td);
+      tr.appendChild(el("td", "r num", money(v[3])));
+      tr.appendChild(el("td", "r num muted", money(v[3] - v[4]) + " (" + v[5] + ")"));
+      tr.appendChild(el("td", "r num", money(v[4])));
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb); wrap.appendChild(table);
+    return wrap;
+  }
+  function renderVendas(focusId) {
+    var empty = scenario === "vazio", box = $("vd-lista"), all = empty ? [] : monthSales();
+    var days = (vdPeriod === "hoje" ? all.slice(0, 1) : all).map(function (dy) { return { d: dy.d, sales: dy.sales.filter(formOk) }; }).filter(function (dy) { return dy.sales.length; });
+    var count = 0, gross = 0, net = 0;
+    days.forEach(function (dy) { dy.sales.forEach(function (v) { count++; gross += v[3]; net += v[4]; }); });
+    $("vd-resumo").textContent = (vdPeriod === "hoje" ? "Hoje" : "Novembro, até hoje") + " · " + count + (count === 1 ? " venda" : " vendas") + " · " + money(gross) + " brutos · " + money(net) + " líquidos";
+    box.textContent = "";
+    box.hidden = !days.length; $("vd-vazio").hidden = !!days.length;
+    if (!days.length) {
+      var filtered = !empty && (vdForm !== "todas" || vdPeriod !== "mes");
+      $("vd-vazio-t").textContent = empty ? "Nenhuma venda ainda" : "Nenhuma venda com esse filtro";
+      $("vd-vazio-d").textContent = empty ? "A primeira venda aparece aqui em poucos segundos, com o valor bruto, a taxa e o líquido." : "Troque a forma de pagamento ou o período para ver outras vendas.";
+      $("vd-limpar").hidden = !filtered;
+    } else if (vdPeriod === "hoje") {
+      box.appendChild(salesTable(days[0], days[0].sales));
+    } else {
+      days.slice(0, vdShown).forEach(function (dy) {
+        var open = !!vdOpen[dy.d], dt = new Date(2026, 10, dy.d), sum = dy.sales.reduce(function (a, v) { return a + v[3]; }, 0);
+        var row = el("button", "day-row"); row.type = "button"; row.id = "vdd-" + dy.d;
+        row.setAttribute("aria-expanded", String(open)); row.setAttribute("aria-controls", "vdp-" + dy.d);
+        var chev = icon("i-chev"); chev.setAttribute("class", "chev"); row.appendChild(chev);
+        var nm = el("span", "day-nm"); nm.appendChild(el("b", null, dy.d === 25 ? "Hoje" : WEEKDAYS[dt.getDay()])); nm.appendChild(el("span", null, two(dy.d) + "/11")); row.appendChild(nm);
+        var ct = el("span", "day-ct", dy.sales.length + (dy.sales.length === 1 ? " venda" : " vendas")); ct.style.gridArea = "bd"; ct.style.justifySelf = "start"; row.appendChild(ct);
+        row.appendChild(el("span", "day-tt num", money(sum)));
+        row.addEventListener("click", function () { vdOpen[dy.d] = !open; renderVendas("vdd-" + dy.d); });
+        box.appendChild(row);
+        var panel = el("div", "day-panel"); panel.id = "vdp-" + dy.d; panel.hidden = !open;
+        if (open) panel.appendChild(salesTable(dy, dy.sales));
+        box.appendChild(panel);
+      });
+      if (days.length > vdShown) {
+        var more = el("button", "more", "Mostrar dias anteriores (" + (days.length - vdShown) + ")"); more.type = "button"; more.id = "vd-mais";
+        more.addEventListener("click", function () { var first = days[vdShown].d; vdShown += 7; renderVendas("vdd-" + first); });
+        box.appendChild(more);
+      }
+    }
+    if (focusId && $(focusId)) $(focusId).focus();
+  }
+  document.querySelectorAll('input[name="vdperiodo"]').forEach(function (r) { r.addEventListener("change", function () { vdPeriod = r.value; vdShown = 7; renderVendas(); }); });
+  document.querySelectorAll('input[name="vdforma"]').forEach(function (r) { r.addEventListener("change", function () { vdForm = r.value; renderVendas(); }); });
+  $("vd-limpar").addEventListener("click", function () { vdForm = "todas"; vdPeriod = "mes"; $("vdf-todas").checked = true; $("vdp-mes").checked = true; renderVendas("vdf-todas"); });
+
+  // ---------- Minhas taxas ----------
+  var TX_ROWS = [["deb", "Débito", "Cai no dia útil seguinte"], ["avista", "Crédito à vista", "Cai 30 dias depois da venda"], ["p2a6", "Crédito em 2 a 6 vezes", "Uma parcela a cada 30 dias"],
+    ["p7a12", "Crédito em 7 a 12 vezes", "Uma parcela a cada 30 dias"], ["pix", "Pix", "Cai na hora"]];
+  var txOpen = false;
+  function rateCell(bp) {
+    var td = el("td", "r rate num"); td.appendChild(el("b", null, bpText(bp))); td.appendChild(el("span", null, money(10000 - bp) + " a cada R$ 100,00"));
+    return td;
+  }
+  function taxTable(t) {
+    var table = el("table", "tbl-taxas"), thead = el("thead"), hr = el("tr"), tb = el("tbody");
+    [["Forma de pagamento", ""], ["Visa e Mastercard", "r"], ["Elo e Hipercard", "r"]].forEach(function (h) { var th = el("th", h[1], h[0]); th.scope = "col"; hr.appendChild(th); });
+    thead.appendChild(hr); table.appendChild(thead);
+    TX_ROWS.forEach(function (row) {
+      var tr = el("tr"), th = el("td"), t2 = el("span", "two-line"), nb = el("b", null, row[1]), r = t.rows[row[0]];
+      nb.style.whiteSpace = "normal"; t2.appendChild(nb); var sub = el("span", null, row[2]); sub.style.whiteSpace = "normal"; t2.appendChild(sub);
+      th.appendChild(t2); tr.appendChild(th);
+      if (typeof r === "number") { var one = rateCell(r); one.colSpan = 2; tr.appendChild(one); } else { tr.appendChild(rateCell(r[0])); tr.appendChild(rateCell(r[1])); }
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+    return table;
+  }
+  function renderTaxas(focusId) {
+    $("tx-vigente").textContent = TABLES[0].label;
+    var cur = $("tx-atual"); cur.textContent = ""; cur.appendChild(taxTable(TABLES[0]));
+    var box = $("tx-antigas"); box.textContent = "";
+    var row = el("button", "day-row"); row.type = "button"; row.id = "tx-antiga-btn";
+    row.setAttribute("aria-expanded", String(txOpen)); row.setAttribute("aria-controls", "tx-antiga-p");
+    var chev = icon("i-chev"); chev.setAttribute("class", "chev"); row.appendChild(chev);
+    var nm = el("span", "day-nm"); nm.style.gridColumn = "2 / -1"; nm.style.flexWrap = "wrap"; nm.appendChild(el("b", null, "Tabela anterior")); nm.appendChild(el("span", null, TABLES[1].label)); row.appendChild(nm);
+    row.addEventListener("click", function () { txOpen = !txOpen; renderTaxas("tx-antiga-btn"); });
+    box.appendChild(row);
+    var panel = el("div", "day-panel"); panel.id = "tx-antiga-p"; panel.hidden = !txOpen;
+    if (txOpen) { var w = el("div", "tbl-wrap"); w.appendChild(taxTable(TABLES[1])); panel.appendChild(w); }
+    box.appendChild(panel);
+    $("ct-taxas-sub").textContent = TABLES[0].label;
+    if (focusId && $(focusId)) $(focusId).focus();
+  }
+
+  // ---------- Minha conta: alterar senha ----------
+  function pwReqs() {
+    var v = $("ct-nova").value, res = { len: v.length >= 8, num: /\d/.test(v), up: /[A-ZÀ-Ý]/.test(v) };
+    document.querySelectorAll("#ct-nova-reqs li").forEach(function (li) { li.classList.toggle("ok", !!res[li.getAttribute("data-req")]); });
+    return res.len && res.num && res.up;
+  }
+  function pwToggle(open) {
+    $("ct-senha-form").hidden = !open;
+    $("ct-senha-btn").setAttribute("aria-expanded", String(open));
+    $("ct-senha-btn").hidden = open;
+    if (open) $("ct-atual").focus();
+    else { ["ct-atual", "ct-nova", "ct-conf"].forEach(function (id) { $(id).value = ""; setError(id, ""); }); pwReqs(); }
+  }
+  $("ct-nova").addEventListener("input", pwReqs);
+  $("ct-senha-btn").addEventListener("click", function () { pwToggle(true); });
+  $("ct-cancelar").addEventListener("click", function () { pwToggle(false); $("ct-senha-btn").focus(); });
+  $("ct-senha-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var ok = true;
+    ok = setError("ct-atual", $("ct-atual").value ? "" : "Digite sua senha atual.") && ok;
+    ok = setError("ct-nova", pwReqs() ? "" : "A nova senha precisa cumprir os três requisitos acima.") && ok;
+    ok = setError("ct-conf", $("ct-conf").value && $("ct-conf").value === $("ct-nova").value ? "" : "As duas senhas precisam ser iguais.") && ok;
+    if (!ok) { focusFirstInvalid(e.target); return; }
+    var btn = $("ct-salvar");
+    busy(btn, true, "Salvando…");
+    setTimeout(function () {
+      busy(btn, false, "Salvar nova senha");
+      $("ct-senha-info").textContent = "Alterada hoje";
+      pwToggle(false);
+      $("ct-senha-btn").focus();
+      toast("Senha alterada.");
+    }, 900);
+  });
 
   // ---------- Validação ----------
   function setError(inputId, msg) {
@@ -1738,6 +2144,8 @@ tbody tr:hover td { background: var(--background); }
   document.addEventListener("click", function (e) {
     var g = e.target.closest ? e.target.closest("[data-go]") : null;
     if (!g) return;
+    if (g.getAttribute("data-go") === "extrato") exSale = null;
+    if (g.closest("#user-menu")) { try { $("user-menu").hidePopover(); } catch (err) {} }
     if (drawer.open) drawer.close();
     location.hash = g.getAttribute("data-go");
   });
@@ -1758,7 +2166,7 @@ tbody tr:hover td { background: var(--background); }
       menu.style.top = Math.round(r.bottom + 6) + "px";
     }
     menu.style.left = Math.round(Math.max(8, Math.min(r.left, window.innerWidth - w - 8))) + "px";
-    $("sair").focus();
+    menu.querySelector("button").focus();
   });
   $("sair").addEventListener("click", function () {
     try { menu.hidePopover(); } catch (err) {}
@@ -1771,12 +2179,12 @@ tbody tr:hover td { background: var(--background); }
     r.addEventListener("change", function () {
       scenario = r.value;
       $("entrar-alerta").hidden = true;
-      renderHome(); renderAgenda(); renderSim(); renderVenda(); renderExtrato();
+      renderHome(); renderAgenda(); renderSim(); renderVenda(); renderExtrato(); renderVendas();
     });
   });
 
   // ---------- Rotas ----------
-  var VIEWS = ["entrar", "criar-conta", "cadastro-em-analise", "inicio", "agenda", "antecipacao", "venda", "extrato"];
+  var VIEWS = ["entrar", "criar-conta", "cadastro-em-analise", "inicio", "agenda", "antecipacao", "venda", "extrato", "vendas", "taxas", "conta"];
   function route() {
     var name = location.hash.replace("#", "");
     if (VIEWS.indexOf(name) === -1) name = "entrar";
@@ -1792,6 +2200,8 @@ tbody tr:hover td { background: var(--background); }
     if (name === "antecipacao") renderSim();
     if (name === "venda") { renderVenda(); if (currentSale) $("venda-titulo").focus(); }
     if (name === "extrato") renderExtrato();
+    if (name === "vendas") renderVendas();
+    if (name === "taxas" || name === "conta") renderTaxas();
     if (name === "criar-conta") setStep(1, false);
     if (name === "cadastro-em-analise") setStep(3, true);
     window.scrollTo(0, 0);
