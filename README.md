@@ -10,7 +10,9 @@ Quem vende parcelado raramente sabe quando cada parcela cai, a taxa do extrato n
 
 ## Protótipo
 
-O protótipo é uma página única, sem build e sem dependências instaladas. Para abrir, baixe o repositório e abra `prototype/index.html` no navegador.
+**[Abrir o protótipo online](https://claude.ai/artifact/TqKQY7H6yyADqbhkMCVdkp)**
+
+O protótipo é uma página única, sem build e sem dependências instaladas. Para rodar localmente, baixe o repositório e abra `prototype/index.html` no navegador.
 
 Telas:
 
@@ -33,3 +35,7 @@ Todos os dados são fictícios. O custo da antecipação é uma conta fixa só p
 ## Origem de código e recursos de terceiros
 
 Ver [THIRD_PARTY.md](THIRD_PARTY.md).
+
+## Licença
+
+[MIT](LICENSE)
