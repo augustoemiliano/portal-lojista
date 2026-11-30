@@ -29,10 +29,10 @@ Telas:
 
 Backoffice (em "Áreas: backoffice", na faixa do topo):
 
-- Entrar, lista de lojistas com filtro e busca
-- Página do lojista, com aprovar e recusar cadastro
-- Novo lojista
-- Tabela de taxas com versões e data de início; uma versão agendada pode ser cancelada
+- Entrar, lista de lojistas com filtro, busca e carregamento por blocos
+- Página do lojista, com conferências do cadastro, aprovar, recusar e trocar a tabela de taxas
+- Novo lojista, já com a tabela de taxas
+- Tabelas de taxas: várias tabelas, cada uma com versão vigente, versões agendadas (editar e cancelar) e versões anteriores
 - Auditoria
 
 A faixa no topo troca o cenário (loja com vendas, loja sem vendas, erro ao entrar e falha ao antecipar) e dá atalho para as páginas de erro.
