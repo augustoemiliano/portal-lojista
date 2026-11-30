@@ -20,10 +20,10 @@ Telas:
 - Início, com os recebimentos da semana, as vendas do dia e do mês e o que dá para antecipar
 - Agenda de recebíveis, por dia e por parcela
 - Simulador de antecipação, por parcela, por dia ou tudo até uma data
-- Vendas, por dia, com filtro por forma de pagamento
+- Vendas, por dia, com período, filtro por forma de pagamento e busca por valor
 - Detalhe da venda, com bruto, taxa (comparada com a tabela vigente), líquido e parcelas
-- Extrato, lançamento a lançamento
-- Minhas taxas, com a tabela vigente e a anterior
+- Extrato, lançamento a lançamento, com exportação em CSV
+- Minhas taxas, com a calculadora "Quanto eu recebo?", a tabela vigente e a anterior
 - Antecipações feitas e minha conta
 - Recuperar senha, ajuda, páginas de erro, termos de uso e política de privacidade (textos de exemplo)
 
@@ -32,7 +32,7 @@ Backoffice (em "Áreas: backoffice", na faixa do topo):
 - Entrar, lista de lojistas com filtro e busca
 - Página do lojista, com aprovar e recusar cadastro
 - Novo lojista
-- Tabela de taxas com versões e data de início
+- Tabela de taxas com versões e data de início; uma versão agendada pode ser cancelada
 - Auditoria
 
 A faixa no topo troca o cenário (loja com vendas, loja sem vendas, erro ao entrar e falha ao antecipar) e dá atalho para as páginas de erro.
@@ -41,7 +41,7 @@ Todos os dados são fictícios. O custo da antecipação é uma conta fixa só p
 
 ## Próximos passos
 
-1. Acabamento do protótipo: busca e períodos, exportar extrato, tema escuro e navegação por teclado.
+1. Testar o protótipo com teclado e leitor de tela.
 2. Desenvolver o portal em SolidJS, sobre um core em Rust que calcula parcelas e lançamentos. O portal só exibe o que o core projetou; ele não calcula valores.
 
 ## Origem de código e recursos de terceiros

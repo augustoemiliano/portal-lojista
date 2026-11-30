@@ -323,6 +323,8 @@ svg[aria-hidden="true"] { fill: none; stroke: currentColor; stroke-width: 1.6; s
 .detail-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; padding: 14px 20px 10px; border-top: 1px solid var(--border); }
 .detail-head h3 { font-size: 14px; display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .tbl-wrap { overflow-x: auto; }
+.block > .tbl-wrap:first-child { border-top-left-radius: var(--radius-lg); border-top-right-radius: var(--radius-lg); }
+.block > .tbl-wrap:last-child { border-bottom-left-radius: var(--radius-lg); border-bottom-right-radius: var(--radius-lg); }
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 10px 12px; text-align: left; white-space: nowrap; }
 th:first-child, td:first-child { padding-left: 20px; }
@@ -454,6 +456,11 @@ tbody tr:hover td { background: var(--background); }
 .copyrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .copyrow .v { font-weight: 500; user-select: all; }
 .proto-links a { color: inherit; }
+.calc { padding: 4px 20px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.calc-out { padding: 14px 16px; border-radius: var(--radius-md); background: var(--background); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+.calc-out .v { font-size: 22px; line-height: 1.25; }
+@media (min-width: 900px) { .calc { grid-template-columns: 200px minmax(0, 1fr) minmax(0, 1fr); } .calc-out { grid-column: 1 / -1; } }
+.csv { width: 100%; min-height: 180px; padding: 10px 12px; margin-top: 12px; background: var(--background); border: 1px solid var(--input); border-radius: var(--radius-md); font-family: var(--font-mono); font-size: 12px; color: inherit; resize: vertical; white-space: pre; }
 .dl > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 2px 16px; padding: 12px 20px; border-top: 1px solid var(--border); }
 .dl > div:first-child { border-top: 0; }
 .dl .dt { color: var(--muted-foreground); font-size: 13px; }
@@ -1247,6 +1254,39 @@ tbody tr:hover td { background: var(--background); }
         </div>
         <span class="badge badge-ok" id="tx-vigente"></span>
       </div>
+      <section class="block" aria-labelledby="tx-calc-t">
+        <div class="block-head"><div><h2 id="tx-calc-t">Quanto eu recebo?</h2><p class="sub">Informe uma venda e veja o desconto pela tabela vigente.</p></div></div>
+        <div class="calc">
+          <div class="field">
+            <label for="tx-valor">Valor da venda</label>
+            <input class="input num" id="tx-valor" inputmode="decimal" autocomplete="off" value="500,00" aria-describedby="tx-valor-erro">
+            <span class="err" id="tx-valor-erro" hidden></span>
+          </div>
+          <div class="field" role="radiogroup" aria-labelledby="tx-forma-l">
+            <span class="label" id="tx-forma-l">Forma de pagamento</span>
+            <div class="seg seg-left">
+              <label><input type="radio" name="txforma" id="txf-deb" value="deb"><span>Débito</span></label>
+              <label><input type="radio" name="txforma" id="txf-avista" value="avista"><span>Crédito à vista</span></label>
+              <label><input type="radio" name="txforma" id="txf-p2a6" value="p2a6" checked><span>2 a 6x</span></label>
+              <label><input type="radio" name="txforma" id="txf-p7a12" value="p7a12"><span>7 a 12x</span></label>
+              <label><input type="radio" name="txforma" id="txf-pix" value="pix"><span>Pix</span></label>
+            </div>
+          </div>
+          <div class="field" role="radiogroup" aria-labelledby="tx-band-l" id="tx-band">
+            <span class="label" id="tx-band-l">Bandeira</span>
+            <div class="seg seg-left">
+              <label><input type="radio" name="txband" id="txb-0" value="0" checked><span>Visa ou Mastercard</span></label>
+              <label><input type="radio" name="txband" id="txb-1" value="1"><span>Elo ou Hipercard</span></label>
+            </div>
+          </div>
+          <div class="calc-out" aria-live="polite">
+            <span class="muted" style="font-size:13px">Você recebe</span>
+            <span class="v fig" id="tx-res">R$ 0,00</span>
+            <span class="muted" style="font-size:13px" id="tx-res-sub"></span>
+          </div>
+        </div>
+      </section>
+
       <section class="block" aria-labelledby="tx-atual-t">
         <div class="block-head">
           <div>
@@ -1354,6 +1394,7 @@ tbody tr:hover td { background: var(--background); }
       <div class="filters">
         <div class="seg seg-left" role="radiogroup" aria-label="Período">
           <label><input type="radio" name="vdperiodo" id="vdp-hoje" value="hoje" checked><span>Hoje</span></label>
+          <label><input type="radio" name="vdperiodo" id="vdp-7d" value="7d"><span>7 dias</span></label>
           <label><input type="radio" name="vdperiodo" id="vdp-mes" value="mes"><span>Novembro</span></label>
         </div>
         <div class="seg seg-left" role="radiogroup" aria-label="Forma de pagamento">
@@ -1361,6 +1402,10 @@ tbody tr:hover td { background: var(--background); }
           <label><input type="radio" name="vdforma" id="vdf-credito" value="credito"><span>Crédito</span></label>
           <label><input type="radio" name="vdforma" id="vdf-debito" value="debito"><span>Débito</span></label>
           <label><input type="radio" name="vdforma" id="vdf-pix" value="pix"><span>Pix</span></label>
+        </div>
+        <div class="field" style="flex:1 1 200px;max-width:280px">
+          <label for="vd-busca">Buscar por valor</label>
+          <input class="input num" id="vd-busca" type="search" inputmode="decimal" autocomplete="off" placeholder="Ex.: 420,00" style="height:40px">
         </div>
       </div>
       <section class="block" aria-label="Lista de vendas">
@@ -1428,10 +1473,13 @@ tbody tr:hover td { background: var(--background); }
         <div class="saldo"><span class="muted" style="font-size:13px">Saldo hoje</span><span class="v fig" id="ex-saldo">R$ 0,00</span></div>
       </div>
       <div class="chipline" id="ex-venda" hidden><span id="ex-venda-t"></span><button type="button" class="link" id="ex-venda-x">Ver todos os lançamentos</button></div>
+      <div class="filters" style="align-items:center">
       <div class="seg seg-left" role="radiogroup" aria-label="Filtrar lançamentos">
         <label><input type="radio" name="exfiltro" id="exf-todos" value="todos" checked><span>Todos</span></label>
         <label><input type="radio" name="exfiltro" id="exf-entradas" value="entradas"><span>Entradas</span></label>
         <label><input type="radio" name="exfiltro" id="exf-saidas" value="saidas"><span>Saídas</span></label>
+      </div>
+      <button type="button" class="btn btn-outline btn-sm" id="ex-exportar">Exportar extrato</button>
       </div>
       <section class="block" aria-label="Lançamentos por dia">
         <div id="ex-dias"></div>
@@ -1452,6 +1500,17 @@ tbody tr:hover td { background: var(--background); }
     <button type="button" data-go="taxas">Minhas taxas</button>
     <button type="button" id="sair">Sair</button>
   </div>
+
+  <dialog class="dlg" id="ex-dlg" aria-labelledby="ex-dlg-t" style="width:min(640px, calc(100vw - 32px))">
+    <h2 id="ex-dlg-t">Exportar extrato</h2>
+    <div class="body"><p id="ex-dlg-d"></p></div>
+    <label class="sr" for="ex-csv" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Extrato em CSV</label>
+    <textarea class="csv" id="ex-csv" readonly></textarea>
+    <div class="actions">
+      <button type="button" class="btn btn-outline" id="ex-dlg-fechar">Fechar</button>
+      <button type="button" class="btn btn-primary" id="ex-dlg-copiar">Copiar</button>
+    </div>
+  </dialog>
 
   <dialog class="drawer" id="gaveta" aria-label="Menu">
     <div class="drawer-head">
@@ -2341,10 +2400,24 @@ tbody tr:hover td { background: var(--background); }
   });
   $("ex-limpar").addEventListener("click", function () { exFilter = "todos"; exSale = null; $("exf-todos").checked = true; renderExtrato("exf-todos"); });
   $("ex-venda-x").addEventListener("click", function () { exSale = null; renderExtrato("exf-todos"); });
+  $("ex-exportar").addEventListener("click", function () {
+    var rows = ledger(), num = function (c) { return (c / 100).toFixed(2).replace(".", ","); };
+    var csv = ["data;lancamento;detalhe;valor;saldo"].concat(rows.map(function (r) { return [r.day.date + "/2026", r.desc, r.sub, num(r.val), num(r.bal)].join(";"); })).join("\n");
+    $("ex-csv").value = csv;
+    $("ex-dlg-d").textContent = rows.length ? rows.length + " lançamentos de novembro, separados por ponto e vírgula. Copie e cole numa planilha." : "Ainda não há lançamentos para exportar.";
+    $("ex-dlg-copiar").disabled = !rows.length;
+    $("ex-dlg").showModal();
+    var ta = $("ex-csv"); ta.setSelectionRange(0, 0); ta.scrollTop = 0; ta.scrollLeft = 0;
+  });
+  $("ex-dlg-fechar").addEventListener("click", function () { $("ex-dlg").close(); $("ex-exportar").focus(); });
+  $("ex-dlg-copiar").addEventListener("click", function () {
+    var ta = $("ex-csv"), ok = function () { toast("Extrato copiado."); }, manual = function () { ta.focus(); ta.select(); toast("Selecionado. Use Ctrl+C para copiar."); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(ok, manual); else manual();
+  });
   $("venda-extrato").addEventListener("click", function () { exSale = currentSale; exFilter = "todos"; $("exf-todos").checked = true; location.hash = "extrato"; });
 
   // ---------- Vendas ----------
-  var vdPeriod = "hoje", vdForm = "todas", vdOpen = {}, vdShown = 7, MONTH_SALES = null;
+  var vdPeriod = "hoje", vdForm = "todas", vdOpen = {}, vdShown = 7, MONTH_SALES = null, vdQuery = "";
   var WEEKDAYS = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
   // Vendas fictícias dos dias 1 a 24, geradas para fechar com os totais do mês. Taxa em centésimos de %.
   var KINDS = [["Visa", "Crédito em 3x", 370], ["Mastercard", "Crédito à vista", 289], ["Visa", "Débito", 149], ["Pix", "Pix", 100], ["Elo", "Crédito em 2x", 370],
@@ -2370,7 +2443,11 @@ tbody tr:hover td { background: var(--background); }
     MONTH_SALES = days;
     return days;
   }
-  function formOk(v) { return vdForm === "todas" || (vdForm === "pix" ? v[1] === "Pix" : vdForm === "debito" ? v[2] === "Débito" : /Crédito/.test(v[2])); }
+  function formOk(v) {
+    var q = vdQuery.replace(/\D/g, "");
+    if (q && String(v[3]).indexOf(q) === -1 && String(v[4]).indexOf(q) === -1) return false;
+    return vdForm === "todas" || (vdForm === "pix" ? v[1] === "Pix" : vdForm === "debito" ? v[2] === "Débito" : /Crédito/.test(v[2]));
+  }
   function salesTable(day, rows) {
     var dt = new Date(2026, 10, day.d), wrap = el("div", "tbl-wrap"), table = el("table", "tbl-day tbl-vd"), thead = el("thead"), hr = el("tr"), tb = el("tbody");
     [["Venda", ""], ["Bruto", "r"], ["Taxa", "r"], ["Líquido", "r"]].forEach(function (h) { var th = el("th", h[1], h[0]); th.scope = "col"; hr.appendChild(th); });
@@ -2392,14 +2469,14 @@ tbody tr:hover td { background: var(--background); }
   }
   function renderVendas(focusId) {
     var empty = scenario === "vazio", box = $("vd-lista"), all = empty ? [] : monthSales();
-    var days = (vdPeriod === "hoje" ? all.slice(0, 1) : all).map(function (dy) { return { d: dy.d, sales: dy.sales.filter(formOk) }; }).filter(function (dy) { return dy.sales.length; });
+    var days = (vdPeriod === "hoje" ? all.slice(0, 1) : vdPeriod === "7d" ? all.slice(0, 7) : all).map(function (dy) { return { d: dy.d, sales: dy.sales.filter(formOk) }; }).filter(function (dy) { return dy.sales.length; });
     var count = 0, gross = 0, net = 0;
     days.forEach(function (dy) { dy.sales.forEach(function (v) { count++; gross += v[3]; net += v[4]; }); });
-    $("vd-resumo").textContent = (vdPeriod === "hoje" ? "Hoje" : "Novembro, até hoje") + " · " + count + (count === 1 ? " venda" : " vendas") + " · " + money(gross) + " brutos · " + money(net) + " líquidos";
+    $("vd-resumo").textContent = (vdPeriod === "hoje" ? "Hoje" : vdPeriod === "7d" ? "Últimos 7 dias" : "Novembro, até hoje") + " · " + count + (count === 1 ? " venda" : " vendas") + " · " + money(gross) + " brutos · " + money(net) + " líquidos";
     box.textContent = "";
     box.hidden = !days.length; $("vd-vazio").hidden = !!days.length;
     if (!days.length) {
-      var filtered = !empty && (vdForm !== "todas" || vdPeriod !== "mes");
+      var filtered = !empty && (vdForm !== "todas" || vdPeriod !== "mes" || !!vdQuery);
       $("vd-vazio-t").textContent = empty ? "Nenhuma venda ainda" : "Nenhuma venda com esse filtro";
       $("vd-vazio-d").textContent = empty ? "A primeira venda aparece aqui em poucos segundos, com o valor bruto, a taxa e o líquido." : "Troque a forma de pagamento ou o período para ver outras vendas.";
       $("vd-limpar").hidden = !filtered;
@@ -2407,7 +2484,7 @@ tbody tr:hover td { background: var(--background); }
       box.appendChild(salesTable(days[0], days[0].sales));
     } else {
       days.slice(0, vdShown).forEach(function (dy) {
-        var open = !!vdOpen[dy.d], dt = new Date(2026, 10, dy.d), sum = dy.sales.reduce(function (a, v) { return a + v[3]; }, 0);
+        var open = !!vdOpen[dy.d] || !!vdQuery.replace(/\D/g, ""), dt = new Date(2026, 10, dy.d), sum = dy.sales.reduce(function (a, v) { return a + v[3]; }, 0);
         var row = el("button", "day-row"); row.type = "button"; row.id = "vdd-" + dy.d;
         row.setAttribute("aria-expanded", String(open)); row.setAttribute("aria-controls", "vdp-" + dy.d);
         var chev = icon("i-chev"); chev.setAttribute("class", "chev"); row.appendChild(chev);
@@ -2430,7 +2507,8 @@ tbody tr:hover td { background: var(--background); }
   }
   document.querySelectorAll('input[name="vdperiodo"]').forEach(function (r) { r.addEventListener("change", function () { vdPeriod = r.value; vdShown = 7; renderVendas(); }); });
   document.querySelectorAll('input[name="vdforma"]').forEach(function (r) { r.addEventListener("change", function () { vdForm = r.value; renderVendas(); }); });
-  $("vd-limpar").addEventListener("click", function () { vdForm = "todas"; vdPeriod = "mes"; $("vdf-todas").checked = true; $("vdp-mes").checked = true; renderVendas("vdf-todas"); });
+  $("vd-limpar").addEventListener("click", function () { vdForm = "todas"; vdPeriod = "mes"; vdQuery = ""; $("vd-busca").value = ""; $("vdf-todas").checked = true; $("vdp-mes").checked = true; renderVendas("vdf-todas"); });
+  $("vd-busca").addEventListener("input", function (e) { vdQuery = e.target.value; renderVendas(); });
 
   // ---------- Minhas taxas ----------
   var TX_ROWS = [["deb", "Débito", "Cai no dia útil seguinte"], ["avista", "Crédito à vista", "Cai 30 dias depois da venda"], ["p2a6", "Crédito em 2 a 6 vezes", "Uma parcela a cada 30 dias"],
@@ -2468,8 +2546,21 @@ tbody tr:hover td { background: var(--background); }
     if (txOpen) { var w = el("div", "tbl-wrap"); w.appendChild(taxTable(TABLES[1])); panel.appendChild(w); }
     box.appendChild(panel);
     $("ct-taxas-sub").textContent = TABLES[0].label;
+    calcTaxa();
     if (focusId && $(focusId)) $(focusId).focus();
   }
+
+  function calcTaxa() {
+    var raw = $("tx-valor").value.trim().replace(/[R$\s.]/g, "").replace(",", "."), n = Number(raw);
+    var form = (document.querySelector('input[name="txforma"]:checked') || {}).value, band = Number((document.querySelector('input[name="txband"]:checked') || {}).value || 0);
+    $("tx-band").hidden = form === "pix";
+    if (!setError("tx-valor", raw !== "" && isFinite(n) && n > 0 ? "" : "Digite um valor maior que zero, como 500,00.")) { $("tx-res").textContent = "—"; $("tx-res-sub").textContent = "Corrija o valor para ver o cálculo."; return; }
+    var cents = Math.round(n * 100), r = TABLES[0].rows[form], bp = typeof r === "number" ? r : r[band], fee = Math.round(cents * bp / 10000);
+    $("tx-res").textContent = money(cents - fee);
+    $("tx-res-sub").textContent = "Taxa de " + bpText(bp) + ": " + money(fee) + " de desconto. " + TX_ROWS.filter(function (t) { return t[0] === form; })[0][2] + ".";
+  }
+  $("tx-valor").addEventListener("input", calcTaxa);
+  document.querySelectorAll('input[name="txforma"], input[name="txband"]').forEach(function (r) { r.addEventListener("change", calcTaxa); });
 
   // ---------- Minha conta: alterar senha ----------
   function pwReqs() {
@@ -2639,6 +2730,7 @@ tbody tr:hover td { background: var(--background); }
     lines.forEach(function (l) { var pEl = el("p"); if (typeof l === "string") pEl.textContent = l; else { pEl.appendChild(el("b", null, l[0])); pEl.appendChild(document.createTextNode(l[1])); } body.appendChild(pEl); });
     $("bo-dlg-ok").textContent = label;
     $("bo-dlg-ok").onclick = function () { d.close(); onOk(); };
+    $("bo-dlg-no").textContent = /^Cancelar/.test(label) ? "Voltar" : "Cancelar";
     $("bo-dlg-no").onclick = function () { d.close(); };
     d.showModal();
   }
@@ -2802,7 +2894,20 @@ tbody tr:hover td { background: var(--background); }
     $("bot-vig-sub").textContent = TABLES[0].label;
     var cur = $("bot-vig"); cur.textContent = ""; cur.appendChild(taxTable(TABLES[0]));
     var box = $("bot-versoes"); box.textContent = "";
-    if (botSched) versionRow(box, "ag", "Versão agendada", "Vale a partir de " + botSched.label, ["Agendada", "badge badge-warn"], botSched);
+    if (botSched) {
+      versionRow(box, "ag", "Versão agendada", "Vale a partir de " + botSched.label, ["Agendada", "badge badge-warn"], botSched);
+      var foot = el("div", "block-foot foot-row"); foot.style.borderTop = "0"; foot.style.borderBottom = "1px solid var(--border)"; foot.style.borderRadius = "0";
+      foot.appendChild(el("span", null, "Enquanto não começa a valer, a versão agendada pode ser cancelada."));
+      var cx = el("button", "link", "Cancelar versão agendada"); cx.type = "button"; cx.id = "bot-cancelar-ag";
+      cx.addEventListener("click", function () {
+        var lbl = botSched.label;
+        confirmDlg("Cancelar a versão de " + lbl + "?", ["A tabela vigente continua valendo. O cancelamento fica registrado na auditoria."], "Cancelar versão", function () {
+          botSched = null; botOpen.ag = false; addAudit("taxas", "Cancelou versão agendada", "Tabela de taxas", "Agendada para " + lbl, "Cancelada");
+          renderBoTaxas("bot-nova"); toast("Versão agendada cancelada.");
+        });
+      });
+      foot.appendChild(cx); box.appendChild(foot);
+    }
     versionRow(box, "ant", "Versão anterior", TABLES[1].label, ["Encerrada", "badge"], TABLES[1]);
     if (focusId && $(focusId)) $(focusId).focus();
   }
