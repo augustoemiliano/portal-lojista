@@ -27,13 +27,21 @@ Telas:
 - Antecipações feitas e minha conta
 - Recuperar senha, ajuda, páginas de erro, termos de uso e política de privacidade (textos de exemplo)
 
+Backoffice (em "Áreas: backoffice", na faixa do topo):
+
+- Entrar, lista de lojistas com filtro e busca
+- Página do lojista, com aprovar e recusar cadastro
+- Novo lojista
+- Tabela de taxas com versões e data de início
+- Auditoria
+
 A faixa no topo troca o cenário (loja com vendas, loja sem vendas, erro ao entrar e falha ao antecipar) e dá atalho para as páginas de erro.
 
 Todos os dados são fictícios. O custo da antecipação é uma conta fixa só para o protótipo, e nenhuma operação envolve dinheiro real.
 
 ## Próximos passos
 
-1. Terminar o protótipo: backoffice mínimo (cadastro de lojista e tabela de taxas) e acabamento das telas.
+1. Acabamento do protótipo: busca e períodos, exportar extrato, tema escuro e navegação por teclado.
 2. Desenvolver o portal em SolidJS, sobre um core em Rust que calcula parcelas e lançamentos. O portal só exibe o que o core projetou; ele não calcula valores.
 
 ## Origem de código e recursos de terceiros

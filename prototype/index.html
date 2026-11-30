@@ -181,7 +181,7 @@ svg[aria-hidden="true"] { fill: none; stroke: currentColor; stroke-width: 1.6; s
 .badge-sim { background: var(--surface-1); color: var(--muted-foreground); }
 
 /* Entrada em duas colunas */
-.split { display: grid; grid-template-columns: minmax(0, 1fr); min-height: calc(100vh - 45px); }
+.split { display: grid; grid-template-columns: minmax(0, 1fr); min-height: calc(100vh - var(--proto-h, 45px)); }
 .split-form { display: flex; flex-direction: column; padding-block: 32px; }
 .split-form-in { width: 100%; max-width: 400px; margin: auto; display: flex; flex-direction: column; gap: 28px; }
 .split-form h1 { font-size: 26px; line-height: 1.2; }
@@ -409,7 +409,32 @@ tbody tr:hover td { background: var(--background); }
   .saldo { text-align: left; }
 }
 
-.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.filters { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.nav-row { flex-direction: row; gap: 2px; padding: 6px 12px; background: var(--card); border-bottom: 1px solid var(--border); overflow-x: auto; }
+.nav-row button { width: auto; white-space: nowrap; }
+.bo-tag { font-size: 11px; font-weight: 600; padding: 2px 6px; border-radius: 4px; background: var(--surface-inverse); color: var(--surface-inverse-foreground); }
+.dlg { border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 24px; width: min(460px, calc(100vw - 32px)); background: var(--card); color: var(--foreground); box-shadow: var(--shadow-pop); overscroll-behavior: contain; }
+.dlg::backdrop { background: var(--overlay); }
+.dlg h2 { font-size: 18px; }
+.dlg .body { color: var(--muted-foreground); margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.dlg .body b { color: var(--foreground); font-weight: 500; }
+.dlg .actions { margin-top: 20px; }
+.formgrid { padding: 4px 20px 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.rategrid { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; align-items: center; padding: 4px 20px 16px; }
+.rategrid .h { font-size: 12px; color: var(--muted-foreground); }
+.rategrid .input { height: 40px; text-align: right; }
+.textarea { width: 100%; min-height: 84px; padding: 10px 12px; background: var(--card); border: 1px solid var(--input); border-radius: var(--radius-md); font: inherit; color: inherit; resize: vertical; }
+.textarea:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
+.textarea[aria-invalid="true"] { border-color: var(--destructive); }
+.inline-form { padding: 16px 20px 20px; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 14px; }
+.inline-form > * { max-width: 520px; }
+@media (min-width: 720px) { .formgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 960px) { .nav-row { display: none; } }
+@media (max-width: 479px) {
+  .tbl-loj th:nth-child(2), .tbl-loj td:nth-child(2), .tbl-loj th:nth-child(4), .tbl-loj td:nth-child(4) { display: none; }
+  .tbl-aud th:nth-child(4), .tbl-aud td:nth-child(4) { display: none; }
+  .tbl-aud td, .tbl-aud th { white-space: normal; }
+}
 .solo { max-width: 520px; margin: 0 auto; padding-block: 64px 72px; display: flex; flex-direction: column; gap: 20px; align-items: flex-start; }
 .solo h1 { font-size: 26px; line-height: 1.2; }
 .solo p { color: var(--muted-foreground); font-size: 15px; }
@@ -490,7 +515,7 @@ tbody tr:hover td { background: var(--background); }
 .done h2 { font-size: 20px; }
 @media (min-width: 1100px) {
   .sim { grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); }
-  .sim-sum { position: sticky; top: 73px; }
+  .sim-sum { position: sticky; top: calc(var(--proto-h, 45px) + 28px); }
   .sim-bar { display: none; }
 }
 .empty { padding: 32px 20px; border-top: 1px solid var(--border); color: var(--muted-foreground); text-align: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -512,8 +537,8 @@ tbody tr:hover td { background: var(--background); }
 @media (min-width: 960px) {
   .proto { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 8; }
   .proto-in { min-height: 44px; padding-block: 0; }
-  .shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: calc(100vh - 45px); }
-  .side { display: flex; flex-direction: column; gap: 12px; padding: 18px 12px 12px; background: var(--card); border-right: 1px solid var(--border); position: sticky; top: 45px; height: calc(100vh - 45px); }
+  .shell { display: grid; grid-template-columns: 256px minmax(0, 1fr); min-height: calc(100vh - var(--proto-h, 45px)); }
+  .side { display: flex; flex-direction: column; gap: 12px; padding: 18px 12px 12px; background: var(--card); border-right: 1px solid var(--border); position: sticky; top: var(--proto-h, 45px); height: calc(100vh - var(--proto-h, 45px)); }
   .side > .brandline { padding: 0 8px 10px; }
   .side-foot { margin-top: auto; border-top: 1px solid var(--border); padding-top: 8px; }
   .mtop { display: none; }
@@ -562,8 +587,9 @@ tbody tr:hover td { background: var(--background); }
 
 <div class="proto">
   <div class="proto-in gutter">
-    <span><b>Protótipo</b> com dados fictícios. Nenhum valor aqui é real.</span>
-    <span class="proto-links">Telas de erro: <a href="#nao-encontrada">não encontrada</a> · <a href="#sessao-expirada">sessão expirada</a> · <a href="#fora-do-ar">fora do ar</a></span>
+    <span><b>Protótipo</b> com dados fictícios</span>
+    <span class="proto-links">Áreas: <a href="#entrar">portal</a> · <a href="#bo-entrar">backoffice</a></span>
+    <span class="proto-links">Erros: <a href="#nao-encontrada">não encontrada</a> · <a href="#sessao-expirada">sessão expirada</a> · <a href="#fora-do-ar">fora do ar</a></span>
     <div class="seg" role="radiogroup" aria-label="Cenário do protótipo">
       <label><input type="radio" name="cenario" id="cen-vendas" value="vendas" checked><span>Loja com vendas</span></label>
       <label><input type="radio" name="cenario" id="cen-vazio" value="vazio"><span>Loja sem vendas</span></label>
@@ -1442,6 +1468,231 @@ tbody tr:hover td { background: var(--background); }
       <span class="nav-label">Suporte</span>
       <button type="button" data-go="ajuda" data-close><svg class="ico" aria-hidden="true"><use href="#i-help"/></svg>Ajuda</button>
     </nav>
+  </dialog>
+</div>
+
+<!-- BACKOFFICE: ENTRAR -->
+<main class="solo gutter" data-view="bo-entrar" hidden>
+  <span class="brandline"><span class="logo"><svg aria-hidden="true"><use href="#logo-per"/></svg></span><span class="pname">Portal do Lojista</span><span class="bo-tag">Backoffice</span></span>
+  <div>
+    <h1>Entrar no backoffice</h1>
+    <p style="margin-top:8px">Acesso restrito à equipe de operações.</p>
+  </div>
+  <form class="form" id="bo-form-entrar" novalidate style="width:100%;max-width:400px">
+    <div class="field">
+      <label for="bo-email">E-mail</label>
+      <input class="input" id="bo-email" name="email" type="email" autocomplete="email" inputmode="email" value="rafael@portaldolojista.example" aria-describedby="bo-email-erro">
+      <span class="err" id="bo-email-erro" hidden></span>
+    </div>
+    <div class="field">
+      <label for="bo-senha">Senha</label>
+      <div class="pw" style="position:relative">
+        <input class="input" id="bo-senha" name="password" type="password" autocomplete="current-password" value="Operacoes2026" aria-describedby="bo-senha-erro">
+        <button type="button" data-toggle-pw="bo-senha" aria-pressed="false">Mostrar</button>
+      </div>
+      <span class="err" id="bo-senha-erro" hidden></span>
+    </div>
+    <button class="btn btn-primary btn-lg btn-block" id="bo-entrar-btn" type="submit">Entrar</button>
+  </form>
+  <p class="contact">É lojista? <a href="#entrar">Entrar no portal do lojista</a></p>
+</main>
+
+<!-- BACKOFFICE -->
+<div class="shell" data-view="bo-lojistas bo-lojista bo-novo bo-taxas bo-auditoria" hidden>
+  <aside class="side" aria-label="Menu do backoffice">
+    <a class="brandline" href="#bo-lojistas" aria-label="Backoffice, lojistas"><span class="logo"><svg aria-hidden="true"><use href="#logo-per"/></svg></span><span class="pname">Portal do Lojista</span></a>
+    <span class="bo-tag" style="align-self:flex-start;margin-left:8px">Backoffice</span>
+    <nav class="nav" aria-label="Backoffice">
+      <button type="button" data-go="bo-lojistas"><svg class="ico" aria-hidden="true"><use href="#i-store"/></svg>Lojistas</button>
+      <button type="button" data-go="bo-taxas"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>Tabela de taxas</button>
+      <button type="button" data-go="bo-auditoria"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Auditoria</button>
+    </nav>
+    <div class="side-foot">
+      <div class="user" style="cursor:default">
+        <span class="avatar" aria-hidden="true">RS</span>
+        <span class="two-line"><b>Rafael Souza</b><span>Operações</span></span>
+      </div>
+      <button type="button" class="link" data-go="bo-entrar" style="margin:4px 0 4px 8px">Sair</button>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="mtop gutter">
+      <span class="logo logo-sm"><svg aria-hidden="true"><use href="#logo-per"/></svg></span>
+      <span class="bo-tag">Backoffice</span>
+      <button type="button" class="link" data-go="bo-entrar" style="margin-left:auto">Sair</button>
+    </header>
+    <nav class="nav nav-row" aria-label="Backoffice">
+      <button type="button" data-go="bo-lojistas"><svg class="ico" aria-hidden="true"><use href="#i-store"/></svg>Lojistas</button>
+      <button type="button" data-go="bo-taxas"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>Tabela de taxas</button>
+      <button type="button" data-go="bo-auditoria"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Auditoria</button>
+    </nav>
+
+    <main class="page gutter page-in" data-page="bo-lojistas" hidden>
+      <div class="page-head">
+        <div><h1>Lojistas</h1><p id="bol-resumo"></p></div>
+        <button type="button" class="btn btn-primary" data-go="bo-novo">Novo lojista</button>
+      </div>
+      <div class="filters">
+        <div class="seg seg-left" role="radiogroup" aria-label="Situação">
+          <label><input type="radio" name="bolfiltro" id="bolf-todos" value="todos" checked><span>Todos</span></label>
+          <label><input type="radio" name="bolfiltro" id="bolf-analise" value="analise"><span id="bolf-analise-t">Em análise</span></label>
+          <label><input type="radio" name="bolfiltro" id="bolf-ativo" value="ativo"><span>Ativos</span></label>
+          <label><input type="radio" name="bolfiltro" id="bolf-recusado" value="recusado"><span>Recusados</span></label>
+        </div>
+        <div class="field" style="flex:1 1 240px;max-width:360px">
+          <label for="bol-busca">Buscar por nome ou CNPJ</label>
+          <input class="input" id="bol-busca" type="search" autocomplete="off" style="height:40px">
+        </div>
+      </div>
+      <section class="block" aria-label="Lista de lojistas">
+        <div class="tbl-wrap" id="bol-tabela"></div>
+        <div class="empty" id="bol-vazio" style="border-top:0" hidden>
+          <svg aria-hidden="true"><use href="#i-store"/></svg>
+          <b>Nenhum lojista com esse filtro</b>
+          <span>Troque a situação ou limpe a busca.</span>
+          <button type="button" class="btn btn-outline btn-sm" id="bol-limpar" style="margin-top:10px">Ver todos os lojistas</button>
+        </div>
+      </section>
+    </main>
+
+    <main class="page gutter page-in" data-page="bo-lojista" hidden>
+      <div id="bod-ok" style="display:flex;flex-direction:column;gap:20px">
+        <div class="page-head">
+          <div class="crumbs">
+            <a class="icon-btn" href="#bo-lojistas" aria-label="Voltar para Lojistas"><svg class="flip" aria-hidden="true"><use href="#i-chev"/></svg></a>
+            <div style="min-width:0">
+              <p class="muted" style="font-size:13px">Lojistas</p>
+              <h1 id="bod-nome" tabindex="-1">Lojista</h1>
+              <p id="bod-sub"></p>
+            </div>
+          </div>
+          <span id="bod-status"></span>
+        </div>
+        <section class="block" id="bod-decisao" aria-labelledby="bod-dec-t" hidden>
+          <div class="block-head">
+            <div><h2 id="bod-dec-t">Cadastro em análise</h2><p class="sub">Confira os dados abaixo antes de decidir. Aprovar libera o acesso da loja ao portal.</p></div>
+            <div class="actions">
+              <button type="button" class="btn btn-outline" id="bod-recusar" aria-expanded="false" aria-controls="bod-rec-form">Recusar</button>
+              <button type="button" class="btn btn-primary" id="bod-aprovar">Aprovar cadastro</button>
+            </div>
+          </div>
+          <form class="inline-form" id="bod-rec-form" novalidate hidden>
+            <div class="field">
+              <label for="bod-motivo">Motivo da recusa</label>
+              <span class="muted" style="font-size:13px">O lojista recebe este texto por e-mail.</span>
+              <textarea class="textarea" id="bod-motivo" aria-describedby="bod-motivo-erro"></textarea>
+              <span class="err" id="bod-motivo-erro" hidden></span>
+            </div>
+            <div class="actions" style="justify-content:flex-start">
+              <button type="submit" class="btn btn-primary" id="bod-rec-ok">Recusar cadastro</button>
+              <button type="button" class="btn btn-outline" id="bod-rec-cancel">Cancelar</button>
+            </div>
+          </form>
+        </section>
+        <section class="block" aria-labelledby="bod-loja-t">
+          <div class="block-head"><div><h2 id="bod-loja-t">Dados da loja</h2></div></div>
+          <div class="dl" id="bod-loja" style="border-top:1px solid var(--border)"></div>
+        </section>
+        <section class="block" aria-labelledby="bod-tx-t">
+          <div class="block-head"><div><h2 id="bod-tx-t">Taxas</h2><p class="sub" id="bod-tx-sub"></p></div><button type="button" class="btn btn-outline btn-sm" data-go="bo-taxas">Ver tabela</button></div>
+        </section>
+        <section class="block" aria-labelledby="bod-hist-t">
+          <div class="block-head"><div><h2 id="bod-hist-t">Histórico</h2><p class="sub">O que foi alterado neste cadastro</p></div></div>
+          <div class="tbl-wrap" id="bod-hist"></div>
+          <div class="empty" id="bod-hist-vazio" hidden><b>Sem alterações registradas</b><span>As decisões e mudanças deste cadastro aparecem aqui.</span></div>
+        </section>
+      </div>
+      <section class="block" id="bod-vazio" hidden>
+        <div class="empty" style="border-top:0"><svg aria-hidden="true"><use href="#i-store"/></svg><b>Lojista não encontrado</b><span>Abra um lojista pela lista.</span><button type="button" class="btn btn-outline btn-sm" data-go="bo-lojistas" style="margin-top:10px">Ir para Lojistas</button></div>
+      </section>
+    </main>
+
+    <main class="page gutter page-in" data-page="bo-novo" hidden>
+      <div class="page-head">
+        <div class="crumbs">
+          <a class="icon-btn" href="#bo-lojistas" aria-label="Voltar para Lojistas"><svg class="flip" aria-hidden="true"><use href="#i-chev"/></svg></a>
+          <div><p class="muted" style="font-size:13px">Lojistas</p><h1>Novo lojista</h1><p>O cadastro feito aqui já entra como ativo, com a tabela de taxas vigente.</p></div>
+        </div>
+      </div>
+      <form id="bon-form" novalidate style="display:flex;flex-direction:column;gap:20px">
+        <section class="block" aria-labelledby="bon-loja-t">
+          <div class="block-head"><div><h2 id="bon-loja-t">Loja</h2></div></div>
+          <div class="formgrid">
+            <div class="field"><label for="bon-cnpj">CNPJ</label><input class="input num" id="bon-cnpj" inputmode="numeric" autocomplete="off" placeholder="00.000.000/0000-00" maxlength="18" aria-describedby="bon-cnpj-erro"><span class="err" id="bon-cnpj-erro" hidden></span></div>
+            <div class="field"><label for="bon-nome">Nome da loja</label><input class="input" id="bon-nome" autocomplete="off" aria-describedby="bon-nome-erro"><span class="err" id="bon-nome-erro" hidden></span></div>
+            <div class="field" style="grid-column:1 / -1"><label for="bon-razao">Razão social</label><input class="input" id="bon-razao" autocomplete="off" aria-describedby="bon-razao-erro"><span class="err" id="bon-razao-erro" hidden></span></div>
+          </div>
+        </section>
+        <section class="block" aria-labelledby="bon-resp-t">
+          <div class="block-head"><div><h2 id="bon-resp-t">Responsável</h2><p class="sub">Quem vai entrar no portal. O convite para criar a senha vai para este e-mail.</p></div></div>
+          <div class="formgrid">
+            <div class="field"><label for="bon-resp">Nome</label><input class="input" id="bon-resp" autocomplete="off" aria-describedby="bon-resp-erro"><span class="err" id="bon-resp-erro" hidden></span></div>
+            <div class="field"><label for="bon-email">E-mail</label><input class="input" id="bon-email" type="email" inputmode="email" autocomplete="off" aria-describedby="bon-email-erro"><span class="err" id="bon-email-erro" hidden></span></div>
+          </div>
+        </section>
+        <section class="block" aria-labelledby="bon-banco-t">
+          <div class="block-head"><div><h2 id="bon-banco-t">Conta de recebimento</h2><p class="sub">Precisa ser do mesmo CNPJ da loja.</p></div></div>
+          <div class="formgrid">
+            <div class="field" style="grid-column:1 / -1"><label for="bon-banco">Banco</label><input class="input" id="bon-banco" autocomplete="off" aria-describedby="bon-banco-erro"><span class="err" id="bon-banco-erro" hidden></span></div>
+            <div class="field"><label for="bon-ag">Agência</label><input class="input num" id="bon-ag" inputmode="numeric" autocomplete="off" aria-describedby="bon-ag-erro"><span class="err" id="bon-ag-erro" hidden></span></div>
+            <div class="field"><label for="bon-conta">Conta com dígito</label><input class="input num" id="bon-conta" inputmode="numeric" autocomplete="off" aria-describedby="bon-conta-erro"><span class="err" id="bon-conta-erro" hidden></span></div>
+          </div>
+        </section>
+        <div class="actions" style="justify-content:flex-start">
+          <button type="submit" class="btn btn-primary" id="bon-salvar">Cadastrar lojista</button>
+          <a class="btn btn-outline" href="#bo-lojistas">Cancelar</a>
+        </div>
+      </form>
+    </main>
+
+    <main class="page gutter page-in" data-page="bo-taxas" hidden>
+      <div class="page-head">
+        <div><h1>Tabela de taxas</h1><p>Cada mudança vira uma versão nova, com data de início. Vendas já feitas continuam na versão da data delas.</p></div>
+        <button type="button" class="btn btn-primary" id="bot-nova" aria-expanded="false" aria-controls="bot-form">Nova versão</button>
+      </div>
+      <form class="block" id="bot-form" novalidate aria-labelledby="bot-form-t" hidden>
+        <div class="block-head"><div><h2 id="bot-form-t">Nova versão</h2><p class="sub">Os campos começam com as taxas vigentes. Altere só o que muda.</p></div></div>
+        <div class="rategrid" id="bot-grid"></div>
+        <div class="formgrid" style="padding-top:0">
+          <div class="field"><label for="bot-data">Vale a partir de</label><span class="muted" style="font-size:13px">Precisa ser uma data depois de hoje.</span><input class="input" id="bot-data" type="date" min="2026-11-26" aria-describedby="bot-data-erro"><span class="err" id="bot-data-erro" hidden></span></div>
+        </div>
+        <div class="alert" id="bot-erro" role="alert" style="margin:0 20px 16px" hidden></div>
+        <div class="actions" style="justify-content:flex-start;padding:0 20px 20px">
+          <button type="submit" class="btn btn-primary">Revisar e publicar</button>
+          <button type="button" class="btn btn-outline" id="bot-cancelar">Cancelar</button>
+        </div>
+      </form>
+      <section class="block" aria-labelledby="bot-vig-t">
+        <div class="block-head"><div><h2 id="bot-vig-t">Versão vigente</h2><p class="sub" id="bot-vig-sub"></p></div><span class="badge badge-ok">Vigente</span></div>
+        <div class="tbl-wrap" id="bot-vig"></div>
+      </section>
+      <section class="block" aria-label="Outras versões">
+        <div id="bot-versoes"></div>
+      </section>
+    </main>
+
+    <main class="page gutter page-in" data-page="bo-auditoria" hidden>
+      <div class="page-head">
+        <div><h1>Auditoria</h1><p>Quem alterou o quê e quando. Os registros não podem ser editados.</p></div>
+      </div>
+      <div class="seg seg-left" role="radiogroup" aria-label="Tipo de registro">
+        <label><input type="radio" name="boafiltro" id="boaf-todos" value="todos" checked><span>Todos</span></label>
+        <label><input type="radio" name="boafiltro" id="boaf-cadastro" value="cadastro"><span>Cadastros</span></label>
+        <label><input type="radio" name="boafiltro" id="boaf-taxas" value="taxas"><span>Taxas</span></label>
+      </div>
+      <section class="block" aria-label="Registros de auditoria">
+        <div class="tbl-wrap" id="boa-tabela"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog class="dlg" id="bo-dlg" aria-labelledby="bo-dlg-t">
+    <h2 id="bo-dlg-t"></h2>
+    <div class="body" id="bo-dlg-b"></div>
+    <div class="actions">
+      <button type="button" class="btn btn-outline" id="bo-dlg-no">Cancelar</button>
+      <button type="button" class="btn btn-primary" id="bo-dlg-ok"></button>
+    </div>
   </dialog>
 </div>
 
@@ -2360,6 +2611,239 @@ tbody tr:hover td { background: var(--background); }
     });
   });
 
+  // ---------- Backoffice: dados ----------
+  var MERCHANTS = [
+    { id: "m1", name: "Padaria Trigo Bom", legal: "Trigo Bom Panificação Ltda.", cnpj: "45.987.321/0001-10", owner: "Helena Duarte", email: "helena@trigobom.example", status: "analise", since: "24/11/2026", bank: "Banco Exemplo S.A. (000) · 0214 · 88120-3", city: "Contagem, MG" },
+    { id: "m2", name: "Pet Shop Amigo Fiel", legal: "Amigo Fiel Comércio de Produtos Pet Ltda.", cnpj: "31.204.556/0001-72", owner: "Bruno Teixeira", email: "bruno@amigofiel.example", status: "analise", since: "23/11/2026", bank: "Banco Modelo (999) · 1830 · 40721-9", city: "Betim, MG" },
+    { id: "m3", name: "Ateliê Carla", legal: "Carla Mendes Confecções Ltda.", cnpj: "12.345.678/0001-90", owner: "Carla Mendes", email: "carla@ateliecarla.com.br", status: "ativo", since: "14/03/2026", bank: "Banco Exemplo S.A. (000) · 0001 · 55342-7", city: "Belo Horizonte, MG" },
+    { id: "m4", name: "Mercearia do Bairro", legal: "Mercearia do Bairro Ltda.", cnpj: "27.650.118/0001-34", owner: "Sônia Prates", email: "sonia@merceariadobairro.example", status: "ativo", since: "24/11/2026", bank: "Banco Modelo (999) · 0450 · 11903-1", city: "Sabará, MG" },
+    { id: "m5", name: "Ótica Visão Clara", legal: "Visão Clara Ótica Ltda.", cnpj: "08.771.402/0001-55", owner: "Paulo Nogueira", email: "paulo@visaoclara.example", status: "ativo", since: "02/02/2026", bank: "Banco Exemplo S.A. (000) · 0077 · 62018-4", city: "Belo Horizonte, MG" },
+    { id: "m6", name: "Livraria Página Um", legal: "Página Um Livros e Papelaria Ltda.", cnpj: "19.335.870/0001-08", owner: "Lívia Arantes", email: "livia@paginaum.example", status: "ativo", since: "19/05/2026", bank: "Banco Modelo (999) · 2210 · 30455-0", city: "Nova Lima, MG" },
+    { id: "m7", name: "Auto Peças Rota 7", legal: "Rota 7 Auto Peças Ltda.", cnpj: "52.118.946/0001-61", owner: "Edson Farias", email: "edson@rota7.example", status: "ativo", since: "30/07/2026", bank: "Banco Exemplo S.A. (000) · 0912 · 77410-6", city: "Contagem, MG" },
+    { id: "m8", name: "Floricultura Jardim", legal: "Jardim Flores e Plantas Ltda.", cnpj: "63.409.227/0001-83", owner: "Rita Campos", email: "rita@floriculturajardim.example", status: "recusado", since: "10/11/2026", bank: "Banco Modelo (999) · 0033 · 90211-5", city: "Belo Horizonte, MG" }
+  ];
+  var MSTATUS = { analise: ["Em análise", "badge badge-warn"], ativo: ["Ativo", "badge badge-ok"], recusado: ["Recusado", "badge"] };
+  var AUDIT = [
+    { when: "24/11/2026 16:12", who: "Rafael Souza", type: "cadastro", what: "Aprovou o cadastro", target: "Mercearia do Bairro", before: "Em análise", after: "Ativo" },
+    { when: "10/11/2026 11:05", who: "Rafael Souza", type: "cadastro", what: "Recusou o cadastro", target: "Floricultura Jardim", before: "Em análise", after: "Recusado: CNPJ inativo na Receita" },
+    { when: "01/09/2026 00:00", who: "Sistema", type: "taxas", what: "Versão passou a valer", target: "Tabela de taxas", before: "Versão de 01/03/2026", after: "Versão de 01/09/2026" },
+    { when: "18/08/2026 10:40", who: "Marina Lopes", type: "taxas", what: "Publicou nova versão", target: "Tabela de taxas", before: "Crédito em 2 a 6 vezes, Visa e Mastercard: 3,90%", after: "3,70%, a partir de 01/09/2026" }
+  ];
+  var auditTick = 0;
+  function addAudit(type, what, target, before, after) { auditTick++; AUDIT.unshift({ when: "25/11/2026 15:" + two(10 + auditTick), who: "Rafael Souza", type: type, what: what, target: target, before: before, after: after, session: true }); }
+  var boFilter = "todos", boQuery = "", boCurrent = null, boAudFilter = "todos", botOpen = {}, botSched = null;
+
+  function confirmDlg(title, lines, label, onOk) {
+    var d = $("bo-dlg"), body = $("bo-dlg-b");
+    $("bo-dlg-t").textContent = title; body.textContent = "";
+    lines.forEach(function (l) { var pEl = el("p"); if (typeof l === "string") pEl.textContent = l; else { pEl.appendChild(el("b", null, l[0])); pEl.appendChild(document.createTextNode(l[1])); } body.appendChild(pEl); });
+    $("bo-dlg-ok").textContent = label;
+    $("bo-dlg-ok").onclick = function () { d.close(); onOk(); };
+    $("bo-dlg-no").onclick = function () { d.close(); };
+    d.showModal();
+  }
+  function maskCnpj(e) {
+    var d = e.target.value.replace(/\D/g, "").slice(0, 14), out = d;
+    if (d.length > 12) out = d.replace(/^(\d{2})(\d{3})(\d{3})(\d{4})(\d{0,2})/, "$1.$2.$3/$4-$5");
+    else if (d.length > 8) out = d.replace(/^(\d{2})(\d{3})(\d{3})(\d{0,4})/, "$1.$2.$3/$4");
+    else if (d.length > 5) out = d.replace(/^(\d{2})(\d{3})(\d{0,3})/, "$1.$2.$3");
+    else if (d.length > 2) out = d.replace(/^(\d{2})(\d{0,3})/, "$1.$2");
+    e.target.value = out;
+  }
+  function auditTable(rows, cls) {
+    var table = el("table", cls), thead = el("thead"), hr = el("tr"), tb = el("tbody");
+    ["Quando", "Quem", "O que mudou", "Antes", "Depois"].forEach(function (h) { var th = el("th", null, h); th.scope = "col"; hr.appendChild(th); });
+    thead.appendChild(hr); table.appendChild(thead);
+    rows.forEach(function (a) {
+      var tr = el("tr"), td = el("td"), t2 = el("span", "two-line"), nb = el("b", null, a.what); nb.style.fontWeight = "400"; nb.style.whiteSpace = "normal";
+      tr.appendChild(el("td", "num", a.when)); tr.appendChild(el("td", null, a.who));
+      t2.appendChild(nb); t2.appendChild(el("span", null, a.target)); td.appendChild(t2); tr.appendChild(td);
+      var b = el("td", "muted", a.before); b.style.whiteSpace = "normal"; tr.appendChild(b);
+      var af = el("td", null, a.after); af.style.whiteSpace = "normal"; tr.appendChild(af);
+      tb.appendChild(tr);
+    });
+    table.appendChild(tb);
+    return table;
+  }
+
+  // ---------- Backoffice: entrar ----------
+  $("bo-form-entrar").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var ok = true;
+    ok = setError("bo-email", isEmail($("bo-email").value) ? "" : "Digite um e-mail válido.") && ok;
+    ok = setError("bo-senha", $("bo-senha").value ? "" : "Digite sua senha.") && ok;
+    if (!ok) { focusFirstInvalid(e.target); return; }
+    var btn = $("bo-entrar-btn");
+    busy(btn, true, "Entrando…");
+    setTimeout(function () { busy(btn, false, "Entrar"); location.hash = "bo-lojistas"; }, 700);
+  });
+
+  // ---------- Backoffice: lojistas ----------
+  function renderBoLojistas(focusId) {
+    var q = norm(boQuery.trim()), qd = boQuery.replace(/\D/g, "");
+    var rows = MERCHANTS.filter(function (m) { return (boFilter === "todos" || m.status === boFilter) && (!q || norm(m.name + " " + m.legal).indexOf(q) !== -1 || (qd && m.cnpj.replace(/\D/g, "").indexOf(qd) !== -1)); });
+    var pending = MERCHANTS.filter(function (m) { return m.status === "analise"; }).length;
+    $("bolf-analise-t").textContent = "Em análise (" + pending + ")";
+    $("bol-resumo").textContent = MERCHANTS.length + " lojistas · " + pending + (pending === 1 ? " cadastro esperando análise" : " cadastros esperando análise");
+    var box = $("bol-tabela"); box.textContent = "";
+    box.hidden = !rows.length; $("bol-vazio").hidden = !!rows.length;
+    if (rows.length) {
+      var table = el("table", "tbl-loj"), thead = el("thead"), hr = el("tr"), tb = el("tbody");
+      ["Loja", "CNPJ", "Situação", "Cadastro"].forEach(function (h) { var th = el("th", null, h); th.scope = "col"; hr.appendChild(th); });
+      thead.appendChild(hr); table.appendChild(thead);
+      rows.forEach(function (m) {
+        var tr = el("tr"), td = el("td"), t2 = el("span", "two-line"), nb = el("b");
+        nb.appendChild(rowLink(m.name, "bol-" + m.id, function () { boCurrent = m; location.hash = "bo-lojista"; }));
+        t2.appendChild(nb); t2.appendChild(el("span", null, m.city)); td.appendChild(t2); tr.appendChild(td);
+        tr.appendChild(el("td", "num", m.cnpj));
+        var st = el("td"); st.appendChild(el("span", MSTATUS[m.status][1], MSTATUS[m.status][0])); tr.appendChild(st);
+        tr.appendChild(el("td", "num muted", m.since));
+        tb.appendChild(tr);
+      });
+      table.appendChild(tb); box.appendChild(table);
+    }
+    if (focusId && $(focusId)) $(focusId).focus();
+  }
+  document.querySelectorAll('input[name="bolfiltro"]').forEach(function (r) { r.addEventListener("change", function () { boFilter = r.value; renderBoLojistas(); }); });
+  $("bol-busca").addEventListener("input", function (e) { boQuery = e.target.value; renderBoLojistas(); });
+  $("bol-limpar").addEventListener("click", function () { boFilter = "todos"; boQuery = ""; $("bol-busca").value = ""; $("bolf-todos").checked = true; renderBoLojistas("bolf-todos"); });
+
+  // ---------- Backoffice: um lojista ----------
+  function renderBoLojista() {
+    var m = boCurrent;
+    $("bod-ok").hidden = !m; $("bod-vazio").hidden = !!m;
+    if (!m) return;
+    $("bod-nome").textContent = m.name;
+    $("bod-sub").textContent = m.legal + " · CNPJ " + m.cnpj;
+    var st = $("bod-status"); st.className = MSTATUS[m.status][1]; st.textContent = MSTATUS[m.status][0];
+    $("bod-decisao").hidden = m.status !== "analise";
+    $("bod-rec-form").hidden = true; $("bod-recusar").setAttribute("aria-expanded", "false"); $("bod-motivo").value = ""; setError("bod-motivo", "");
+    var dl = $("bod-loja"); dl.textContent = "";
+    [["Nome da loja", m.name], ["Razão social", m.legal], ["CNPJ", m.cnpj], ["Cidade", m.city], ["Responsável", m.owner], ["E-mail", m.email], ["Conta de recebimento", m.bank], ["Cadastro", m.since]].forEach(function (r) {
+      var row = el("div"); row.appendChild(el("span", "dt", r[0])); row.appendChild(el("span", "dd", r[1])); dl.appendChild(row);
+    });
+    $("bod-tx-sub").textContent = m.status === "recusado" ? "Cadastro recusado: nenhuma tabela aplicada" : "Tabela padrão · " + TABLES[0].label.toLowerCase();
+    var hist = AUDIT.filter(function (a) { return a.target === m.name; }), hb = $("bod-hist");
+    hb.textContent = ""; hb.hidden = !hist.length; $("bod-hist-vazio").hidden = !!hist.length;
+    if (hist.length) hb.appendChild(auditTable(hist, "tbl-aud"));
+  }
+  $("bod-aprovar").addEventListener("click", function () {
+    var m = boCurrent;
+    confirmDlg("Aprovar o cadastro de " + m.name + "?", ["A loja passa a poder entrar no portal e a receber pela tabela de taxas vigente.", ["CNPJ: ", m.cnpj], ["Responsável: ", m.owner + " (" + m.email + ")"]], "Aprovar cadastro", function () {
+      m.status = "ativo"; addAudit("cadastro", "Aprovou o cadastro", m.name, "Em análise", "Ativo");
+      renderBoLojista(); $("bod-nome").focus(); toast("Cadastro aprovado. " + m.owner + " recebe o aviso por e-mail.");
+    });
+  });
+  $("bod-recusar").addEventListener("click", function () { $("bod-rec-form").hidden = false; $("bod-recusar").setAttribute("aria-expanded", "true"); $("bod-motivo").focus(); });
+  $("bod-rec-cancel").addEventListener("click", function () { $("bod-rec-form").hidden = true; $("bod-recusar").setAttribute("aria-expanded", "false"); $("bod-recusar").focus(); });
+  $("bod-rec-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var why = $("bod-motivo").value.trim(), m = boCurrent;
+    if (!setError("bod-motivo", why.length >= 10 ? "" : "Explique o motivo em pelo menos uma frase, para o lojista saber o que corrigir.")) { $("bod-motivo").focus(); return; }
+    m.status = "recusado"; addAudit("cadastro", "Recusou o cadastro", m.name, "Em análise", "Recusado: " + why);
+    renderBoLojista(); $("bod-nome").focus(); toast("Cadastro recusado. O motivo foi enviado para " + m.email + ".");
+  });
+
+  // ---------- Backoffice: novo lojista ----------
+  $("bon-cnpj").addEventListener("input", maskCnpj);
+  $("bon-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var v = function (id) { return $(id).value.trim(); }, ok = true, cnpj = v("bon-cnpj");
+    var dup = MERCHANTS.some(function (m) { return m.cnpj === cnpj; });
+    ok = setError("bon-cnpj", cnpj.replace(/\D/g, "").length !== 14 ? "O CNPJ tem 14 números. Confira o que foi digitado." : dup ? "Já existe um lojista com este CNPJ." : "") && ok;
+    ok = setError("bon-nome", v("bon-nome").length >= 2 ? "" : "Digite o nome da loja.") && ok;
+    ok = setError("bon-razao", v("bon-razao").length >= 3 ? "" : "Digite a razão social.") && ok;
+    ok = setError("bon-resp", v("bon-resp").length >= 3 ? "" : "Digite o nome do responsável.") && ok;
+    ok = setError("bon-email", isEmail(v("bon-email")) ? "" : "Digite um e-mail válido.") && ok;
+    ok = setError("bon-banco", v("bon-banco").length >= 2 ? "" : "Digite o banco.") && ok;
+    ok = setError("bon-ag", /^\d{3,5}$/.test(v("bon-ag")) ? "" : "A agência tem de 3 a 5 números.") && ok;
+    ok = setError("bon-conta", /^\d{3,12}-?[\dXx]$/.test(v("bon-conta")) ? "" : "Digite a conta com o dígito, como 12345-6.") && ok;
+    if (!ok) { focusFirstInvalid(e.target); return; }
+    var btn = $("bon-salvar");
+    busy(btn, true, "Cadastrando…");
+    setTimeout(function () {
+      busy(btn, false, "Cadastrar lojista");
+      var m = { id: "m" + (MERCHANTS.length + 1), name: v("bon-nome"), legal: v("bon-razao"), cnpj: cnpj, owner: v("bon-resp"), email: v("bon-email"), status: "ativo", since: "25/11/2026", bank: v("bon-banco") + " · " + v("bon-ag") + " · " + v("bon-conta"), city: "Não informado" };
+      MERCHANTS.unshift(m); addAudit("cadastro", "Cadastrou o lojista", m.name, "Não existia", "Ativo");
+      e.target.reset(); boCurrent = m; location.hash = "bo-lojista";
+      toast("Lojista cadastrado. O convite foi enviado para " + m.email + ".");
+    }, 900);
+  });
+
+  // ---------- Backoffice: tabela de taxas ----------
+  function botCells() { var out = []; TX_ROWS.forEach(function (r) { var cur = TABLES[0].rows[r[0]]; if (typeof cur === "number") out.push({ id: "nv-" + r[0], row: r, idx: null, cur: cur }); else { out.push({ id: "nv-" + r[0] + "-0", row: r, idx: 0, cur: cur[0] }); out.push({ id: "nv-" + r[0] + "-1", row: r, idx: 1, cur: cur[1] }); } }); return out; }
+  function botLabel(c) { return c.row[1] + (c.idx === null ? "" : c.idx === 0 ? ", Visa e Mastercard" : ", Elo e Hipercard"); }
+  function buildBotGrid() {
+    var g = $("bot-grid"); g.textContent = "";
+    g.appendChild(el("span", "h", "Forma de pagamento")); g.appendChild(el("span", "h", "Visa e Mastercard (%)")); g.appendChild(el("span", "h", "Elo e Hipercard (%)"));
+    TX_ROWS.forEach(function (r) {
+      g.appendChild(el("span", null, r[1]));
+      botCells().filter(function (c) { return c.row === r; }).forEach(function (c) {
+        var i = document.createElement("input"); i.className = "input num"; i.id = c.id; i.inputMode = "decimal"; i.autocomplete = "off";
+        i.value = (c.cur / 100).toFixed(2).replace(".", ","); i.setAttribute("aria-label", botLabel(c) + ", em porcentagem");
+        if (c.idx === null) i.style.gridColumn = "2 / -1";
+        g.appendChild(i);
+      });
+    });
+  }
+  function versionRow(box, key, title, sub, badge, table) {
+    var open = !!botOpen[key], row = el("button", "day-row"); row.type = "button"; row.id = "botv-" + key;
+    row.setAttribute("aria-expanded", String(open)); row.setAttribute("aria-controls", "botp-" + key);
+    var chev = icon("i-chev"); chev.setAttribute("class", "chev"); row.appendChild(chev);
+    var nm = el("span", "day-nm"); nm.style.gridColumn = "2 / 4"; nm.style.flexWrap = "wrap"; nm.appendChild(el("b", null, title)); nm.appendChild(el("span", null, sub)); row.appendChild(nm);
+    var bd = el("span", badge[1], badge[0]); bd.style.gridArea = "auto"; bd.style.justifySelf = "end"; row.appendChild(bd);
+    row.addEventListener("click", function () { botOpen[key] = !open; renderBoTaxas("botv-" + key); });
+    box.appendChild(row);
+    var panel = el("div", "day-panel"); panel.id = "botp-" + key; panel.hidden = !open;
+    if (open) { var w = el("div", "tbl-wrap"); w.appendChild(taxTable(table)); panel.appendChild(w); }
+    box.appendChild(panel);
+  }
+  function renderBoTaxas(focusId) {
+    $("bot-vig-sub").textContent = TABLES[0].label;
+    var cur = $("bot-vig"); cur.textContent = ""; cur.appendChild(taxTable(TABLES[0]));
+    var box = $("bot-versoes"); box.textContent = "";
+    if (botSched) versionRow(box, "ag", "Versão agendada", "Vale a partir de " + botSched.label, ["Agendada", "badge badge-warn"], botSched);
+    versionRow(box, "ant", "Versão anterior", TABLES[1].label, ["Encerrada", "badge"], TABLES[1]);
+    if (focusId && $(focusId)) $(focusId).focus();
+  }
+  function botToggle(open) {
+    $("bot-form").hidden = !open; $("bot-nova").setAttribute("aria-expanded", String(open)); $("bot-nova").hidden = open;
+    $("bot-erro").hidden = true; setError("bot-data", "");
+    if (open) { buildBotGrid(); $("bot-data").value = ""; $(botCells()[0].id).focus(); }
+  }
+  $("bot-nova").addEventListener("click", function () { botToggle(true); });
+  $("bot-cancelar").addEventListener("click", function () { botToggle(false); $("bot-nova").focus(); });
+  $("bot-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var cells = botCells(), bad = null, changes = [], rows = {};
+    cells.forEach(function (c) {
+      var i = $(c.id), raw = i.value.trim().replace("%", "").replace(",", "."), n = Number(raw), ok = raw !== "" && isFinite(n) && n > 0 && n <= 20;
+      if (ok) i.removeAttribute("aria-invalid"); else { i.setAttribute("aria-invalid", "true"); if (!bad) bad = i; }
+      var bp = Math.round(n * 100);
+      if (c.idx === null) rows[c.row[0]] = bp; else { rows[c.row[0]] = rows[c.row[0]] || []; rows[c.row[0]][c.idx] = bp; }
+      if (ok && bp !== c.cur) changes.push([botLabel(c) + ": ", bpText(c.cur) + " para " + bpText(bp)]);
+    });
+    var err = $("bot-erro"), date = $("bot-data").value;
+    if (bad) { err.textContent = "Cada taxa precisa ser um número maior que zero e de no máximo 20, como 3,70."; err.hidden = false; bad.focus(); return; }
+    if (!setError("bot-data", date && date > "2026-11-25" ? "" : "Escolha uma data depois de hoje (25/11/2026).")) { err.hidden = true; $("bot-data").focus(); return; }
+    if (!changes.length) { err.textContent = "Nenhuma taxa foi alterada. Mude pelo menos uma para publicar uma versão nova."; err.hidden = false; $(cells[0].id).focus(); return; }
+    err.hidden = true;
+    var q = date.split("-"), label = q[2] + "/" + q[1] + "/" + q[0];
+    confirmDlg("Publicar a versão que vale a partir de " + label + "?", ["As vendas feitas antes dessa data continuam com a versão atual."].concat(changes), "Publicar versão", function () {
+      botSched = { label: label, rows: rows };
+      changes.forEach(function (c) { addAudit("taxas", "Publicou nova versão", "Tabela de taxas", c[0] + c[1].split(" para ")[0], c[1].split(" para ")[1] + ", a partir de " + label); });
+      botToggle(false); botOpen.ag = true; renderBoTaxas("botv-ag");
+      toast("Versão publicada. Ela passa a valer em " + label + ".");
+    });
+  });
+
+  // ---------- Backoffice: auditoria ----------
+  function renderBoAuditoria() {
+    var rows = AUDIT.filter(function (a) { return boAudFilter === "todos" || a.type === boAudFilter; }), box = $("boa-tabela");
+    box.textContent = ""; box.appendChild(auditTable(rows, "tbl-aud"));
+  }
+  document.querySelectorAll('input[name="boafiltro"]').forEach(function (r) { r.addEventListener("change", function () { boAudFilter = r.value; renderBoAuditoria(); }); });
+
   // ---------- Validação ----------
   function setError(inputId, msg) {
     var input = $(inputId), err = $(inputId + "-erro");
@@ -2459,6 +2943,7 @@ tbody tr:hover td { background: var(--background); }
     setTimeout(function () {
       busy(btn, false, "Criar conta");
       $("analise-email").textContent = $("cad-email").value.trim();
+      MERCHANTS.unshift({ id: "m" + (MERCHANTS.length + 1), name: $("cad-loja").value.trim(), legal: $("cad-loja").value.trim(), cnpj: $("cad-cnpj").value, owner: $("cad-nome").value.trim(), email: $("cad-email").value.trim(), status: "analise", since: "25/11/2026", bank: "Ainda não informada", city: "Não informado" });
       location.hash = "cadastro-em-analise";
     }, 900);
   });
@@ -2512,7 +2997,7 @@ tbody tr:hover td { background: var(--background); }
   });
 
   // ---------- Rotas ----------
-  var VIEWS = ["entrar", "criar-conta", "cadastro-em-analise", "inicio", "agenda", "antecipacao", "venda", "extrato", "vendas", "taxas", "conta", "ajuda", "recuperar-senha", "nao-encontrada", "sessao-expirada", "fora-do-ar", "termos", "privacidade"];
+  var VIEWS = ["entrar", "criar-conta", "cadastro-em-analise", "inicio", "agenda", "antecipacao", "venda", "extrato", "vendas", "taxas", "conta", "ajuda", "recuperar-senha", "nao-encontrada", "sessao-expirada", "fora-do-ar", "termos", "privacidade", "bo-entrar", "bo-lojistas", "bo-lojista", "bo-novo", "bo-taxas", "bo-auditoria"];
   var lastView = "entrar";
   function route() {
     var name = location.hash.replace("#", "");
@@ -2522,7 +3007,7 @@ tbody tr:hover td { background: var(--background); }
     document.querySelectorAll("[data-view]").forEach(function (v) { v.hidden = v.getAttribute("data-view").split(" ").indexOf(name) === -1; });
     document.querySelectorAll("[data-page]").forEach(function (pg) { pg.hidden = pg.getAttribute("data-page") !== name; });
     document.querySelectorAll(".nav [data-go]").forEach(function (b) {
-      var here = name === "venda" ? (currentSale ? currentSale.back : "agenda") : name;
+      var here = name === "venda" ? (currentSale ? currentSale.back : "agenda") : name === "bo-lojista" || name === "bo-novo" ? "bo-lojistas" : name;
       if (b.getAttribute("data-go") === here) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
     });
     if (name === "inicio") renderHome();
@@ -2533,6 +3018,10 @@ tbody tr:hover td { background: var(--background); }
     if (name === "vendas") renderVendas();
     if (name === "taxas" || name === "conta") renderTaxas();
     if (name === "ajuda") renderAjuda();
+    if (name === "bo-lojistas") renderBoLojistas();
+    if (name === "bo-lojista") { renderBoLojista(); if (boCurrent) $("bod-nome").focus(); }
+    if (name === "bo-taxas") { botToggle(false); renderBoTaxas(); }
+    if (name === "bo-auditoria") renderBoAuditoria();
     if (name === "recuperar-senha") { $("rec-email").value = $("entrar-email").value; setRec(1, false); }
     if (name === "termos" || name === "privacidade") { if (lastView !== "termos" && lastView !== "privacidade") legalBack = lastView === "nao-encontrada" ? "entrar" : lastView; setLegal(name, lastView === "termos" || lastView === "privacidade"); }
     if (name === "nao-encontrada") $("err-404-t").focus();
@@ -2543,6 +3032,9 @@ tbody tr:hover td { background: var(--background); }
     if (name === "cadastro-em-analise") { setStep(3, true); cadStep = 1; }
     window.scrollTo(0, 0);
   }
+  function protoHeight() { var bar = document.querySelector(".proto"); if (bar) document.documentElement.style.setProperty("--proto-h", bar.offsetHeight + "px"); }
+  window.addEventListener("resize", protoHeight);
+  protoHeight();
   window.addEventListener("hashchange", route);
   route();
 })();
