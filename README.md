@@ -44,6 +44,28 @@ Todos os dados são fictícios. O custo da antecipação é uma conta fixa só p
 1. Testar o protótipo com teclado e leitor de tela.
 2. Desenvolver o portal em SolidJS, sobre um core em Rust que calcula parcelas e lançamentos. O portal só exibe o que o core projetou; ele não calcula valores.
 
+## Desenvolvimento
+
+O portal fica em `web/` (SolidJS, Vite e TypeScript estrito). Precisa de Node 22.12 ou mais novo.
+
+```sh
+cd web
+npm ci            # instala as versões fixadas no package-lock.json
+npm run dev       # abre em http://localhost:5173
+```
+
+Em desenvolvimento, `/componentes` mostra cada componente em cada estado, com troca de tema claro e escuro. A página não entra no build de produção.
+
+Para verificar tudo antes de um commit, na raiz:
+
+```sh
+./scripts/verify.sh
+```
+
+O script confere que nenhuma cor literal aparece fora de `web/src/styles/tokens.css`, roda o typecheck, os testes (Vitest) e o build, e garante que `/componentes` ficou fora do bundle.
+
+Nesta etapa as telas do lojista são rotas vazias, marcadas "em construção". O portal não calcula valores: só mostra o que o core devolver.
+
 ## Origem de código e recursos de terceiros
 
 Ver [THIRD_PARTY.md](THIRD_PARTY.md).
