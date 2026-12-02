@@ -35,7 +35,7 @@ const users = new Map<string, User>([
       name: "Carla Mendes",
       email: "carla@ateliecarla.com.br",
       password: "Portal2026",
-      merchant: { id: "mer_03", store_name: "Ateliê Carla", cnpj: "12345678000190", status: "active" },
+      merchant: { id: "mer_03", store_name: "Ateliê Carla", cnpj: "12345678000195", status: "active" },
     },
   ],
   [
@@ -45,7 +45,7 @@ const users = new Map<string, User>([
       name: "Helena Duarte",
       email: "helena@trigobom.example",
       password: "TrigoBom2026",
-      merchant: { id: "mer_09", store_name: "Padaria Trigo Bom", cnpj: "45987321000110", status: "under_review" },
+      merchant: { id: "mer_09", store_name: "Padaria Trigo Bom", cnpj: "45987321000160", status: "under_review" },
     },
   ],
 ]);

@@ -31,7 +31,7 @@ export const empty = (status: number) => new Response(null, { status });
 export const ME = {
   user: { id: "usr_carla", name: "Carla Mendes", email: "carla@ateliecarla.com.br", position: null },
   role: "merchant",
-  merchant: { id: "mer_03", store_name: "Ateliê Carla", cnpj: "12345678000190", status: "active" },
+  merchant: { id: "mer_03", store_name: "Ateliê Carla", cnpj: "12345678000195", status: "active" },
   csrf_token: "kG7vQ2nZ8xW1pL4tR9sY6cH3",
   session_expires_at: "2026-12-25T09:00:00-03:00",
 };

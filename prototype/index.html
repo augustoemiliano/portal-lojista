@@ -968,7 +968,7 @@ tbody tr:hover td { background: var(--background); }
       <div class="page-head">
         <div>
           <h1>Bom dia, Ateliê Carla</h1>
-          <p>Quarta-feira, 25 de novembro de 2026 · CNPJ <span class="num">12.345.678/0001-90</span></p>
+          <p>Quarta-feira, 25 de novembro de 2026 · CNPJ <span class="num">12.345.678/0001-95</span></p>
         </div>
       </div>
 
@@ -1331,7 +1331,7 @@ tbody tr:hover td { background: var(--background); }
         <div class="dl" style="border-top:1px solid var(--border)">
           <div><span class="dt">Nome da loja</span><span class="dd">Ateliê Carla</span></div>
           <div><span class="dt">Razão social</span><span class="dd">Carla Mendes Confecções Ltda.</span></div>
-          <div><span class="dt">CNPJ</span><span class="dd num">12.345.678/0001-90</span></div>
+          <div><span class="dt">CNPJ</span><span class="dd num">12.345.678/0001-95</span></div>
           <div><span class="dt">Endereço</span><span class="dd">Rua das Acácias, 214, Centro, Belo Horizonte, MG</span></div>
         </div>
       </section>
@@ -2757,14 +2757,14 @@ tbody tr:hover td { background: var(--background); }
 
   // ---------- Backoffice: dados ----------
   var MERCHANTS = [
-    { id: "m1", name: "Padaria Trigo Bom", legal: "Trigo Bom Panificação Ltda.", cnpj: "45.987.321/0001-10", owner: "Helena Duarte", email: "helena@trigobom.example", status: "analise", since: "24/11/2026", bank: "Banco Exemplo S.A. (000) · 0214 · 88120-3", city: "Contagem, MG" },
-    { id: "m2", name: "Pet Shop Amigo Fiel", legal: "Amigo Fiel Comércio de Produtos Pet Ltda.", cnpj: "31.204.556/0001-72", owner: "Bruno Teixeira", email: "bruno@amigofiel.example", status: "analise", checks: { conta: "A conta está em nome de outro CNPJ" }, since: "23/11/2026", bank: "Banco Modelo (999) · 1830 · 40721-9", city: "Betim, MG" },
-    { id: "m3", name: "Ateliê Carla", legal: "Carla Mendes Confecções Ltda.", cnpj: "12.345.678/0001-90", owner: "Carla Mendes", email: "carla@ateliecarla.com.br", status: "ativo", since: "14/03/2026", bank: "Banco Exemplo S.A. (000) · 0001 · 55342-7", city: "Belo Horizonte, MG" },
-    { id: "m4", name: "Mercearia do Bairro", legal: "Mercearia do Bairro Ltda.", cnpj: "27.650.118/0001-34", owner: "Sônia Prates", email: "sonia@merceariadobairro.example", status: "ativo", since: "24/11/2026", bank: "Banco Modelo (999) · 0450 · 11903-1", city: "Sabará, MG" },
+    { id: "m1", name: "Padaria Trigo Bom", legal: "Trigo Bom Panificação Ltda.", cnpj: "45.987.321/0001-60", owner: "Helena Duarte", email: "helena@trigobom.example", status: "analise", since: "24/11/2026", bank: "Banco Exemplo S.A. (000) · 0214 · 88120-3", city: "Contagem, MG" },
+    { id: "m2", name: "Pet Shop Amigo Fiel", legal: "Amigo Fiel Comércio de Produtos Pet Ltda.", cnpj: "31.204.556/0001-23", owner: "Bruno Teixeira", email: "bruno@amigofiel.example", status: "analise", checks: { conta: "A conta está em nome de outro CNPJ" }, since: "23/11/2026", bank: "Banco Modelo (999) · 1830 · 40721-9", city: "Betim, MG" },
+    { id: "m3", name: "Ateliê Carla", legal: "Carla Mendes Confecções Ltda.", cnpj: "12.345.678/0001-95", owner: "Carla Mendes", email: "carla@ateliecarla.com.br", status: "ativo", since: "14/03/2026", bank: "Banco Exemplo S.A. (000) · 0001 · 55342-7", city: "Belo Horizonte, MG" },
+    { id: "m4", name: "Mercearia do Bairro", legal: "Mercearia do Bairro Ltda.", cnpj: "27.650.118/0001-11", owner: "Sônia Prates", email: "sonia@merceariadobairro.example", status: "ativo", since: "24/11/2026", bank: "Banco Modelo (999) · 0450 · 11903-1", city: "Sabará, MG" },
     { id: "m5", name: "Ótica Visão Clara", legal: "Visão Clara Ótica Ltda.", cnpj: "08.771.402/0001-55", owner: "Paulo Nogueira", email: "paulo@visaoclara.example", status: "ativo", since: "02/02/2026", bank: "Banco Exemplo S.A. (000) · 0077 · 62018-4", city: "Belo Horizonte, MG" },
     { id: "m6", name: "Livraria Página Um", legal: "Página Um Livros e Papelaria Ltda.", cnpj: "19.335.870/0001-08", owner: "Lívia Arantes", email: "livia@paginaum.example", status: "ativo", since: "19/05/2026", bank: "Banco Modelo (999) · 2210 · 30455-0", city: "Nova Lima, MG" },
     { id: "m7", name: "Auto Peças Rota 7", legal: "Rota 7 Auto Peças Ltda.", cnpj: "52.118.946/0001-61", owner: "Edson Farias", email: "edson@rota7.example", status: "ativo", since: "30/07/2026", bank: "Banco Exemplo S.A. (000) · 0912 · 77410-6", city: "Contagem, MG" },
-    { id: "m8", name: "Floricultura Jardim", legal: "Jardim Flores e Plantas Ltda.", cnpj: "63.409.227/0001-83", owner: "Rita Campos", email: "rita@floriculturajardim.example", status: "recusado", since: "10/11/2026", bank: "Banco Modelo (999) · 0033 · 90211-5", city: "Belo Horizonte, MG" }
+    { id: "m8", name: "Floricultura Jardim", legal: "Jardim Flores e Plantas Ltda.", cnpj: "63.409.227/0001-05", owner: "Rita Campos", email: "rita@floriculturajardim.example", status: "recusado", since: "10/11/2026", bank: "Banco Modelo (999) · 0033 · 90211-5", city: "Belo Horizonte, MG" }
   ];
   [["Sapataria Passo Certo", "Passo Certo Calçados Ltda.", "Marcos Vilela", "Betim, MG"], ["Casa das Tintas Aurora", "Aurora Tintas e Ferragens Ltda.", "Denise Rocha", "Contagem, MG"], ["Empório Grão Mineiro", "Grão Mineiro Alimentos Ltda.", "Tiago Bastos", "Belo Horizonte, MG"], ["Papelaria Ponto e Vírgula", "Ponto e Vírgula Papelaria Ltda.", "Aline Moura", "Sabará, MG"], ["Barbearia Navalha de Ouro", "Navalha de Ouro Serviços Ltda.", "Caio Peixoto", "Belo Horizonte, MG"], ["Bicicletaria Roda Livre", "Roda Livre Bicicletas Ltda.", "Fábio Lacerda", "Nova Lima, MG"], ["Doceria Sabor de Vó", "Sabor de Vó Doces Ltda.", "Neusa Figueira", "Betim, MG"], ["Loja de Brinquedos Pião", "Pião Brinquedos Ltda.", "Renata Sales", "Contagem, MG"], ["Açougue Corte Nobre", "Corte Nobre Carnes Ltda.", "Jorge Antunes", "Belo Horizonte, MG"], ["Studio Fio a Fio", "Fio a Fio Beleza Ltda.", "Camila Reis", "Ribeirão das Neves, MG"], ["Material de Construção Alicerce", "Alicerce Materiais Ltda.", "Valter Pires", "Santa Luzia, MG"], ["Relojoaria Hora Certa", "Hora Certa Relógios Ltda.", "Olga Siqueira", "Belo Horizonte, MG"], ["Hortifruti Colheita", "Colheita Hortifruti Ltda.", "Samuel Dias", "Sabará, MG"], ["Lavanderia Bolha Azul", "Bolha Azul Lavanderia Ltda.", "Priscila Amaral", "Nova Lima, MG"], ["Informática Byte Certo", "Byte Certo Informática Ltda.", "Igor Mendonça", "Contagem, MG"], ["Cafeteria Torra Clara", "Torra Clara Cafés Ltda.", "Luana Freitas", "Belo Horizonte, MG"], ["Móveis Madeira Viva", "Madeira Viva Móveis Ltda.", "Rogério Paiva", "Betim, MG"], ["Farmácia Bem Cuidar", "Bem Cuidar Drogaria Ltda.", "Teresa Cunha", "Santa Luzia, MG"], ["Academia Corpo Ativo", "Corpo Ativo Academia Ltda.", "Diego Matos", "Belo Horizonte, MG"], ["Pizzaria Forno a Lenha", "Forno a Lenha Pizzas Ltda.", "Giovana Leal", "Ribeirão das Neves, MG"]].forEach(function (x, i) {
     var n = i + 9, d = String(10000000 + n * 3571913).slice(0, 8), slug = norm(x[0]).replace(/[^a-z0-9]/g, "");
