@@ -7,6 +7,7 @@
 //! - Every sum or product is checked; an overflow is a [`DomainError`], never a panic.
 
 pub mod anticipation;
+pub mod calendar;
 mod error;
 pub mod ledger;
 mod money;

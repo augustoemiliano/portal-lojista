@@ -95,6 +95,50 @@ fn mastercard_debit_156_00_lands_next_day() {
     assert_eq!(parts(&s), vec![(15600, 232, 15368, date(2026, 11, 26))]);
 }
 
+/// The debit installments of the contract examples (`ReceivablesWeek`, `Ledger`): the next
+/// business day, so a Friday sale lands on Monday.
+#[test]
+fn debit_examples_land_on_the_next_business_day() {
+    let rows = [
+        (
+            "sal_20261120_17760",
+            date(2026, 11, 20),
+            Brand::Elo,
+            17760,
+            date(2026, 11, 23),
+            300,
+        ),
+        (
+            "sal_20261123_23760",
+            date(2026, 11, 23),
+            Brand::Visa,
+            23760,
+            date(2026, 11, 24),
+            354,
+        ),
+        (
+            "sal_20261124_23350",
+            date(2026, 11, 24),
+            Brand::Visa,
+            23350,
+            date(2026, 11, 25),
+            348,
+        ),
+        (
+            "sal_20261125_1147",
+            today(),
+            Brand::Mastercard,
+            15600,
+            date(2026, 11, 26),
+            232,
+        ),
+    ];
+    for (id, sold, brand, gross, due, fee) in rows {
+        let s = sale(id, sold, brand, PaymentMethod::Debit, 1, gross);
+        assert_eq!(parts(&s), vec![(gross, fee, gross - fee, due)], "{id}");
+    }
+}
+
 #[test]
 fn elo_credit_one_shot_310_00() {
     let s = sale(
