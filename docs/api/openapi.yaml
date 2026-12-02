@@ -1,0 +1,2509 @@
+openapi: 3.1.0
+info:
+  title: Portal do Lojista API
+  version: 0.1.0
+  license:
+    name: MIT
+    identifier: MIT
+  description: |
+    Contract between the core (Rust) and the web portal / backoffice. The behavioural
+    reference is the approved prototype in `prototype/index.html`; every example below
+    uses the prototype's fictional numbers (today = 2026-11-25).
+
+    ## The portal never calculates
+    Every amount, net value, fee, total, running balance, date and anticipation cost
+    comes from this API. The portal only formats what it receives.
+
+    ## Conventions
+    - **Money**: integer cents (`int64`), BRL. `128400` = R$ 1.284,00. Fields named
+      `*_amount`, `gross`, `fee`, `net`, `cost`, `balance*` are cents.
+    - **Rates**: integer basis points. `370` = 3,70%. Fields ending in `_bp` and every
+      value inside a `RateSet` are basis points.
+    - **Dates**: ISO 8601. Calendar dates (`date`) are business days in
+      `America/Sao_Paulo`. Instants (`date-time`) carry an offset, e.g.
+      `2026-11-25T14:32:00-03:00`. "Today" is always the São Paulo date.
+    - **Rounding**: the fee is computed once per sale, `round_half_up(gross * bp / 10000)`,
+      and `net = gross - fee`. Gross and net are split evenly across installments with the
+      leftover cents on the 1st one; an installment's fee is its gross minus its net.
+    - **Names**: JSON fields in `snake_case`; enums in `snake_case`.
+    - **Errors**: RFC 7807 `application/problem+json`. `type` is a stable URI under
+      `https://portal-lojista.example/problems/`. Validation errors (`422`) and business
+      conflicts (`409`) that belong to one input carry `errors[].field` (JSON path), so the
+      portal can show the message under that field.
+    - **401 means only "no session / session expired"**: the portal sends the user to
+      the login page on any `401`. A wrong password inside a logged-in form is `422`.
+    - **503**: any route may answer `503 service-unavailable` with `Retry-After` during
+      maintenance or when a dependency is down; the portal shows the "fora do ar" page.
+    - **Pagination**: cursor based. Request `cursor` (opaque) and `limit` (default 20,
+      max 100). Response `next_cursor` is `null` on the last page.
+    - **Versioning**: every path is under `/v1`. Breaking changes get `/v2`; additive
+      changes (new optional fields, new enum values documented as open) do not.
+
+    ## Session, CSRF and roles
+    - `POST /v1/session` sets the session cookie `__Host-session`
+      (`HttpOnly; Secure; SameSite=Lax; Path=/`). No token is ever readable by JS.
+    - The response to login and `GET /v1/me` carries a `csrf_token` bound to the
+      session (synchronizer token). Every unsafe method (`POST`, `PUT`, `PATCH`,
+      `DELETE`) on an authenticated route must send it in `X-CSRF-Token`; a missing or
+      wrong token returns `403 csrf-failed`.
+    - Unauthenticated unsafe routes (login, sign-up, password reset) have no session
+      yet: the core checks `Origin` against an allowlist instead and rejects others
+      with `403 csrf-failed`.
+    - The session id is rotated on login and on password change; logout and password
+      reset revoke it server side. Idle timeout 30 min, absolute 12 h ("keep me signed
+      in" extends the absolute limit to 30 days, merchants only).
+    - Two roles: `merchant` (tag `portal`) and `backoffice` (tag `backoffice`). A
+      session of one role gets `403 forbidden` on the other role's routes.
+    - Auth routes are rate limited per IP and per e-mail (`429` with `Retry-After`).
+      Login failures never say whether the e-mail exists.
+servers:
+  - url: http://localhost:8080
+    description: Local core
+tags:
+  - name: portal
+    description: Merchant portal (role `merchant`).
+  - name: backoffice
+    description: Back office (role `backoffice`). Every write here creates an audit event.
+security:
+  - session: []
+
+paths:
+  # ---------------------------------------------------------------- session
+  /v1/session:
+    post:
+      tags: [portal, backoffice]
+      operationId: login
+      summary: Log in (merchant or backoffice user)
+      description: |
+        Creates a new session (new id, never reused) and sets the `__Host-session` cookie.
+        A merchant whose sign-up is still `under_review` or was `rejected` gets
+        `403 merchant-not-active` (only after the password is correct).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+            example: { email: carla@ateliecarla.com.br, password: Portal2026, remember_me: true }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Logged in.
+          headers:
+            Set-Cookie:
+              description: '`__Host-session=<opaque>; HttpOnly; Secure; SameSite=Lax; Path=/`'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+              examples:
+                merchant: { $ref: '#/components/examples/MeMerchant' }
+                backoffice: { $ref: '#/components/examples/MeBackoffice' }
+        '401':
+          description: Wrong e-mail or password (same answer for both).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              example:
+                type: https://portal-lojista.example/problems/invalid-credentials
+                title: E-mail ou senha incorretos
+                status: 401
+        '403': { $ref: '#/components/responses/MerchantNotActive' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+    delete:
+      tags: [portal, backoffice]
+      operationId: logout
+      summary: Log out
+      security: [{ session: [], csrf: [] }]
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '204':
+          description: Session revoked; cookie cleared.
+          headers:
+            Set-Cookie:
+              description: '`__Host-session=; Max-Age=0; HttpOnly; Secure; SameSite=Lax; Path=/`'
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/me:
+    get:
+      tags: [portal, backoffice]
+      operationId: getMe
+      summary: Current user, role and CSRF token
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Current session.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+              examples:
+                merchant: { $ref: '#/components/examples/MeMerchant' }
+                backoffice: { $ref: '#/components/examples/MeBackoffice' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/me/password:
+    put:
+      tags: [portal]
+      operationId: changePassword
+      summary: Change password (logged in)
+      description: |
+        Rotates the current session id and revokes every other session of the user.
+        A wrong `current_password` is `422` with `errors[].field = current_password`,
+        never `401` (which would log the user out).
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password: { type: string, maxLength: 128, writeOnly: true }
+                new_password: { $ref: '#/components/schemas/NewPassword' }
+            example: { current_password: Portal2026, new_password: Trigo2027x }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '204': { description: Password changed. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/password-resets:
+    post:
+      tags: [portal]
+      operationId: requestPasswordReset
+      summary: Forgot password — send a reset link
+      description: |
+        Always answers `202`, whether the e-mail exists or not. If it does, an e-mail with
+        a single-use link is sent. The token is 256 bits of randomness, stored only as a
+        hash, expires in 30 minutes, and a new request invalidates the previous token.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email: { type: string, format: email, maxLength: 254 }
+            example: { email: carla@ateliecarla.com.br }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '202': { description: Accepted. Same answer for unknown e-mails. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/password-resets/confirmation:
+    post:
+      tags: [portal]
+      operationId: confirmPasswordReset
+      summary: Set a new password with the reset token
+      description: |
+        The token travels in the body (never in a path or query the server would log).
+        The link in the e-mail points to the portal, which reads the token from the URL
+        fragment and posts it here. On success the token is burned and every session of
+        the user is revoked; the user logs in again.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              properties:
+                token: { type: string, minLength: 32, maxLength: 128, writeOnly: true }
+                new_password: { $ref: '#/components/schemas/NewPassword' }
+            example: { token: q3T9vV0m1hJ8kR2xYc7LwP4aN6sE5dFgB0zU1iO9tKe, new_password: Trigo2027x }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '204': { description: Password changed. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '410':
+          description: Token unknown, expired or already used (one answer for all three).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              example:
+                type: https://portal-lojista.example/problems/reset-token-invalid
+                title: Este link não vale mais
+                status: 410
+                detail: Peça um link novo. Ele vale por 30 minutos e só pode ser usado uma vez.
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  # ---------------------------------------------------------------- sign-up
+  /v1/signups:
+    post:
+      tags: [portal]
+      operationId: startSignup
+      summary: Sign-up step 1 — who you are
+      description: |
+        Validates and stores the owner's name, e-mail and password (hashed with Argon2id)
+        in a draft that expires in 24 h. The returned `id` is an unguessable token that
+        authorises step 2. To avoid account enumeration an e-mail already in use still
+        gets `201`; step 2 then sends a notice to that e-mail instead of creating anything.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [owner_name, email, password]
+              properties:
+                owner_name: { type: string, minLength: 3, maxLength: 120 }
+                email: { type: string, format: email, maxLength: 254 }
+                password: { $ref: '#/components/schemas/NewPassword' }
+            example: { owner_name: Helena Duarte, email: helena@trigobom.example, password: TrigoBom2026 }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '201':
+          description: Draft created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signup' }
+              example: { id: sgn_7Hq2mX9pLr4tVw8zK1cN, status: pending_store, owner_name: Helena Duarte, email: helena@trigobom.example, store: null, expires_at: '2026-11-26T15:40:00-03:00' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/signups/{signup_id}:
+    get:
+      tags: [portal]
+      operationId: getSignup
+      summary: Read a sign-up draft (the "Voltar" button on step 2)
+      description: |
+        Returns step-1 data (never the password) so the portal can refill the form after
+        "Voltar" or a reload. Changing step-1 data means posting step 1 again (new draft;
+        the old one just expires). `404` once expired.
+      security: []
+      parameters:
+        - { name: signup_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The draft.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signup' }
+              example: { id: sgn_7Hq2mX9pLr4tVw8zK1cN, status: pending_store, owner_name: Helena Duarte, email: helena@trigobom.example, store: null, expires_at: '2026-11-26T15:40:00-03:00' }
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  /v1/signups/{signup_id}/store:
+    put:
+      tags: [portal]
+      operationId: completeSignup
+      summary: Sign-up step 2 — your store
+      description: |
+        Completes the sign-up. The merchant is created with status `under_review`, the
+        Default rate table, and the onboarding checks are queued for the back office.
+        The user cannot log in until a back-office user approves it.
+      security: []
+      parameters:
+        - { name: signup_id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [cnpj, store_name, monthly_card_volume, terms_accepted]
+              properties:
+                cnpj: { $ref: '#/components/schemas/Cnpj' }
+                store_name: { type: string, minLength: 2, maxLength: 120 }
+                monthly_card_volume: { $ref: '#/components/schemas/MonthlyCardVolume' }
+                terms_accepted: { type: boolean, const: true }
+            example: { cnpj: '45987321000110', store_name: Padaria Trigo Bom, monthly_card_volume: up_to_20k, terms_accepted: true }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Sign-up sent for review.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Signup' }
+              example: { id: sgn_7Hq2mX9pLr4tVw8zK1cN, status: under_review, owner_name: Helena Duarte, email: helena@trigobom.example, store: { cnpj: '45987321000110', store_name: Padaria Trigo Bom, monthly_card_volume: up_to_20k }, expires_at: null }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+
+  # ---------------------------------------------------------------- portal
+  /v1/home:
+    get:
+      tags: [portal]
+      operationId: getHome
+      summary: Home summary (this week, today, month, anticipation available)
+      description: |
+        Aggregates for the home screen. The selected day's installments come from
+        `GET /v1/receivables`, today's sales from `GET /v1/sales?period=today`.
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Summary.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HomeSummary' }
+              examples: { default: { $ref: '#/components/examples/Home' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/receivables:
+    get:
+      tags: [portal]
+      operationId: listReceivables
+      summary: Receivables schedule by day, with each installment
+      description: |
+        Week navigation: pass the Monday as `from` and the Friday as `to`; the response
+        gives `previous_from` / `next_from` (`null` when there is nothing before/after).
+        The window is bounded (max 31 days), so it is not cursor paginated.
+        `status` filters installments; `anticipated` returns only anticipation credits.
+        `total_net` and every `days[].total_net` count only what the filter returns, and
+        days left empty by the filter are omitted. For the anticipation picker use
+        `GET /v1/anticipations/installments` (no window).
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date }, example: '2026-11-23' }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, example: '2026-11-27' }
+        - name: status
+          in: query
+          schema: { type: string, enum: [received, expected, anticipated] }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Days in the window that have something to show.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ReceivablesWeek' }
+              examples: { default: { $ref: '#/components/examples/ReceivablesWeek' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/sales:
+    get:
+      tags: [portal]
+      operationId: listSales
+      summary: Sales list (period, payment method, search by amount)
+      description: |
+        Newest first. `summary` and `days` cover the whole filtered period (not only the
+        page) so the portal can show totals and per-day headers without adding anything.
+      parameters:
+        - name: period
+          in: query
+          schema: { type: string, enum: [today, last_7_days, this_month], default: today }
+        - name: payment_method
+          in: query
+          schema: { $ref: '#/components/schemas/PaymentMethod' }
+        - name: amount
+          in: query
+          description: Digits only. Matches sales whose gross or net, in cents, contains these digits (`"420"` finds R$ 420,00 and R$ 1.420,55).
+          schema: { type: string, pattern: '^[0-9]{1,12}$' }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: A page of sales.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SalePage' }
+              examples: { default: { $ref: '#/components/examples/SalesToday' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/sales/{sale_id}:
+    get:
+      tags: [portal]
+      operationId: getSale
+      summary: Sale detail
+      description: |
+        `fee_bp` is the rate actually applied, taken from `rate_table_version` (the version
+        in force on the sale date, recorded on the sale). `current_fee_bp` is what the
+        merchant's table charges today for the same product, for comparison. A later
+        table change never rewrites a past sale.
+      parameters:
+        - { name: sale_id, in: path, required: true, schema: { type: string } }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: The sale.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SaleDetail' }
+              examples:
+                today_credit_3x: { $ref: '#/components/examples/SaleToday3x' }
+                old_table_12x: { $ref: '#/components/examples/SaleOldTable12x' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/ledger:
+    get:
+      tags: [portal]
+      operationId: listLedgerEntries
+      summary: Statement with running balance
+      description: |
+        Posted entries, newest first. `balance_after` is the account balance right after
+        the entry. `balance` is the current balance; `days` totals cover the whole filtered
+        range.
+      parameters:
+        - { name: from, in: query, description: Defaults to the 1st day of the current month (São Paulo)., schema: { type: string, format: date }, example: '2026-11-01' }
+        - { name: to, in: query, description: Defaults to today (São Paulo)., schema: { type: string, format: date }, example: '2026-11-25' }
+        - name: direction
+          in: query
+          schema: { type: string, enum: [credit, debit] }
+        - name: sale_id
+          in: query
+          description: Only the entries that came from this sale ("ver no extrato").
+          schema: { type: string }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: A page of entries.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LedgerPage' }
+              examples: { default: { $ref: '#/components/examples/Ledger' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/ledger/export:
+    get:
+      tags: [portal]
+      operationId: exportLedger
+      summary: Statement as CSV
+      description: |
+        Oldest first, `;` separated, UTF-8, pt-BR numbers (comma decimal) so it opens
+        straight in a spreadsheet. Text cells that start with `=`, `+`, `-` or `@` are
+        prefixed with `'` (CSV injection).
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date }, example: '2026-11-01' }
+        - { name: to, in: query, required: true, schema: { type: string, format: date }, example: '2026-11-25' }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: CSV file.
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              example: attachment; filename="extrato-2026-11-01-a-2026-11-25.csv"
+          content:
+            text/csv:
+              schema: { type: string }
+              example: |
+                data;lancamento;detalhe;valor;saldo
+                23/11/2026;Recebimento · Visa crédito;Parcela 2 de 3 · venda de 24/09;412,16;412,16
+                23/11/2026;Recebimento · Mastercard crédito;Parcela 1 de 2 · venda de 24/10;288,42;700,58
+                23/11/2026;Recebimento · Elo débito;Venda de 20/11;174,60;875,18
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/rates:
+    get:
+      tags: [portal]
+      operationId: getMyRates
+      summary: My rates — version in force and the previous one
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: The merchant's rate table.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyRates' }
+              examples: { default: { $ref: '#/components/examples/MyRates' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/rates/quote:
+    get:
+      tags: [portal]
+      operationId: quoteRate
+      summary: '"How much do I receive" calculator'
+      description: Uses the version in force today. Safe and side-effect free.
+      parameters:
+        - { name: amount, in: query, required: true, description: Gross in cents., schema: { type: integer, format: int64, minimum: 1, maximum: 100000000 }, example: 50000 }
+        - { name: product, in: query, required: true, schema: { $ref: '#/components/schemas/Product' }, example: credit_2_to_6 }
+        - name: brand_group
+          in: query
+          description: Required for every product except `pix`.
+          schema: { $ref: '#/components/schemas/BrandGroup' }
+          example: visa_mastercard
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Quote.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RateQuote' }
+              example: { gross: 50000, product: credit_2_to_6, brand_group: visa_mastercard, fee_bp: 370, fee: 1850, net: 48150, settlement: installment_every_30_days, rate_table_version_id: rtv_padrao_20260901 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/anticipations/installments:
+    get:
+      tags: [portal]
+      operationId: listAnticipatableInstallments
+      summary: Installments that can be anticipated now (no date window)
+      description: |
+        Every expected installment the merchant can anticipate, ascending by due date,
+        including those many months ahead (12x sales). `days` summarises the whole set
+        (not only the page) for the simulator's day rows.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: A page of installments.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnticipatableInstallmentPage' }
+              examples: { default: { $ref: '#/components/examples/AnticipatableInstallments' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/anticipations/simulations:
+    post:
+      tags: [portal]
+      operationId: simulateAnticipation
+      summary: Simulate an anticipation (no money moves)
+      description: |
+        Three ways to pick: `installments` (ids), `days` (every expected installment due
+        on those dates) or `until` (everything due up to and including a date). The API
+        returns the per-installment and total cost at the monthly rate of the merchant's
+        version in force today.
+
+        Each call **creates** a simulation that lives 10 minutes (`expires_at`). This is on
+        purpose: the confirmation references the simulation id, so the merchant confirms
+        exactly the cost they saw. The portal should debounce (about 400 ms after the last
+        selection change) instead of simulating on every click; expired simulations are
+        simply discarded by the core.
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SimulationRequest' }
+            examples:
+              until: { value: { mode: until, until: '2026-11-27' } }
+              days: { value: { mode: days, dates: ['2026-11-30', '2026-12-04'] } }
+              installments: { value: { mode: installments, installment_ids: [ins_20261027_99680_1, ins_20260928_318000_2] } }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '201':
+          description: Simulation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Simulation' }
+              examples: { default: { $ref: '#/components/examples/SimulationUntilFriday' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/anticipations:
+    get:
+      tags: [portal]
+      operationId: listAnticipations
+      summary: Past anticipations
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: A page of anticipations, newest first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AnticipationPage' }
+              examples: { default: { $ref: '#/components/examples/AnticipationHistory' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [portal]
+      operationId: confirmAnticipation
+      summary: Confirm a simulation
+      description: |
+        Irreversible. Requires `Idempotency-Key`: repeating the same key with the same
+        body returns the original `201` result; the same key with another body is
+        `422 idempotency-key-reused`. Fails with `409` if the simulation expired or any
+        installment is no longer expected (already anticipated or received).
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [simulation_id]
+              properties:
+                simulation_id: { type: string }
+            example: { simulation_id: sim_9fK2wQ7rT1 }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '201':
+          description: Anticipation done; ledger entries posted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Anticipation' }
+              examples: { default: { $ref: '#/components/examples/AnticipationDone' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: Simulation expired or installments changed. Simulate again.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              example:
+                type: https://portal-lojista.example/problems/simulation-stale
+                title: A simulação não vale mais
+                status: 409
+                detail: Algumas parcelas mudaram desde a simulação. Simule de novo para ver o custo atualizado.
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/account:
+    get:
+      tags: [portal]
+      operationId: getAccount
+      summary: My account — store, payout bank account, access
+      description: Read only. Changes to store data or bank account go through support (outside this API).
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Account.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Account' }
+              example:
+                store: { name: Ateliê Carla, legal_name: Carla Mendes Confecções Ltda., cnpj: '12345678000190', address: 'Rua das Acácias, 214, Centro, Belo Horizonte, MG' }
+                bank_account: { bank: Banco Exemplo S.A. (000), branch: '0001', account_masked: '•••••42-7', holder: Carla Mendes Confecções Ltda. }
+                user: { name: Carla Mendes, email: carla@ateliecarla.com.br, password_changed_at: '2026-09-02T10:15:00-03:00' }
+                rate_table: { name: Padrão, current_version_effective_from: '2026-09-01' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  # ---------------------------------------------------------------- backoffice
+  /v1/backoffice/merchants:
+    get:
+      tags: [backoffice]
+      operationId: listMerchants
+      summary: Merchants (filter by status, search by name or CNPJ)
+      parameters:
+        - name: status
+          in: query
+          schema: { $ref: '#/components/schemas/MerchantStatus' }
+        - name: q
+          in: query
+          description: Store name, legal name or CNPJ digits.
+          schema: { type: string, maxLength: 80 }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: A page of merchants, newest sign-up first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MerchantPage' }
+              examples: { default: { $ref: '#/components/examples/MerchantList' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    post:
+      tags: [backoffice]
+      operationId: createMerchant
+      summary: Create a merchant (already active; owner gets an invitation e-mail)
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MerchantCreate' }
+            example:
+              store_name: Mercearia São Jorge
+              legal_name: São Jorge Comércio de Alimentos Ltda.
+              cnpj: '39220871000144'
+              owner_name: Jorge Amaral
+              owner_email: jorge@merceariasaojorge.example
+              bank_account: { bank: Banco Exemplo S.A. (000), branch: '0310', account: 44871-2 }
+              rate_table_id: rt_padrao
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '201':
+          description: Created.
+          headers:
+            Location: { schema: { type: string }, example: /v1/backoffice/merchants/mer_29 }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MerchantDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: A merchant with this CNPJ already exists.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
+              example:
+                type: https://portal-lojista.example/problems/duplicate-cnpj
+                title: Já existe um lojista com este CNPJ
+                status: 409
+                errors: [{ field: cnpj, message: Já existe um lojista com este CNPJ. }]
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/backoffice/merchants/{merchant_id}:
+    get:
+      tags: [backoffice]
+      operationId: getMerchant
+      summary: Merchant detail, onboarding checks and rate table
+      parameters: [{ $ref: '#/components/parameters/MerchantId' }]
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: The merchant.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MerchantDetail' }
+              examples:
+                under_review_with_pending_check: { $ref: '#/components/examples/MerchantUnderReview' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/backoffice/merchants/{merchant_id}/approval:
+    post:
+      tags: [backoffice]
+      operationId: approveMerchant
+      summary: Approve a sign-up under review
+      description: |
+        If any onboarding check is `pending`, the request must carry
+        `approve_with_pending_checks: true`, otherwise `409 pending-checks`. The audit
+        event records which checks were pending.
+      security: [{ session: [], csrf: [] }]
+      parameters: [{ $ref: '#/components/parameters/MerchantId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                approve_with_pending_checks: { type: boolean, default: false }
+            example: { approve_with_pending_checks: true }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Approved; the owner is notified by e-mail.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MerchantDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/backoffice/merchants/{merchant_id}/rejection:
+    post:
+      tags: [backoffice]
+      operationId: rejectMerchant
+      summary: Reject a sign-up under review (reason is mandatory and sent to the owner)
+      security: [{ session: [], csrf: [] }]
+      parameters: [{ $ref: '#/components/parameters/MerchantId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 10, maxLength: 500 }
+            example: { reason: CNPJ inativo na Receita }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Rejected.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MerchantDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/backoffice/merchants/{merchant_id}/rate-table:
+    put:
+      tags: [backoffice]
+      operationId: changeMerchantRateTable
+      summary: Change the merchant's rate table
+      description: |
+        Applies only to sales made from now on. Past sales keep the rate table version
+        recorded on them. `409` if the merchant already uses that table, the table is
+        archived, or the merchant was rejected.
+      security: [{ session: [], csrf: [] }]
+      parameters: [{ $ref: '#/components/parameters/MerchantId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rate_table_id]
+              properties:
+                rate_table_id: { type: string }
+            example: { rate_table_id: rt_varejo }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Changed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MerchantDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/backoffice/rate-tables:
+    get:
+      tags: [backoffice]
+      operationId: listRateTables
+      summary: Rate tables (archived ones are left out)
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: A page of rate tables, Default first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RateTablePage' }
+              examples: { default: { $ref: '#/components/examples/RateTableList' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [backoffice]
+      operationId: createRateTable
+      summary: Create a rate table (its first version is in force from today)
+      security: [{ session: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, rates]
+              properties:
+                name: { type: string, minLength: 3, maxLength: 60, description: Unique among non-archived tables (case and accent insensitive). }
+                rates: { $ref: '#/components/schemas/RateSet' }
+            example:
+              name: Serviços
+              rates: { debit: { visa_mastercard: 149, elo_hipercard: 169 }, credit_one_shot: { visa_mastercard: 289, elo_hipercard: 309 }, credit_2_to_6: { visa_mastercard: 370, elo_hipercard: 390 }, credit_7_to_12: { visa_mastercard: 420, elo_hipercard: 440 }, pix: 100, anticipation_monthly: 199 }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '201':
+          description: Created.
+          headers:
+            Location: { schema: { type: string }, example: /v1/backoffice/rate-tables/rt_servicos }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RateTableDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/backoffice/rate-tables/{rate_table_id}:
+    get:
+      tags: [backoffice]
+      operationId: getRateTable
+      summary: Rate table with its versions (current, scheduled, previous)
+      parameters: [{ $ref: '#/components/parameters/RateTableId' }]
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: The table.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RateTableDetail' }
+              examples: { default: { $ref: '#/components/examples/RateTableVarejo' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/backoffice/rate-tables/{rate_table_id}/archival:
+    post:
+      tags: [backoffice]
+      operationId: archiveRateTable
+      summary: Archive a rate table
+      description: |
+        Only when no merchant (active or under review) uses it, and never the Default
+        table (`409` otherwise). An archived table cannot be assigned again; its history
+        stays in the audit log and on past sales.
+      security: [{ session: [], csrf: [] }]
+      parameters: [{ $ref: '#/components/parameters/RateTableId' }]
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '204': { description: Archived. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/backoffice/rate-tables/{rate_table_id}/versions:
+    post:
+      tags: [backoffice]
+      operationId: scheduleRateTableVersion
+      summary: Schedule a new version
+      description: |
+        `effective_from` must be after today (São Paulo). Two versions of the same table
+        cannot start on the same day (`409`). The rates must differ from the version in
+        force right before `effective_from` (`422 no-rate-change`). Each rate is
+        1..2000 bp.
+      security: [{ session: [], csrf: [] }]
+      parameters: [{ $ref: '#/components/parameters/RateTableId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RateVersionWrite' }
+            example:
+              effective_from: '2027-02-01'
+              rates: { debit: { visa_mastercard: 139, elo_hipercard: 159 }, credit_one_shot: { visa_mastercard: 279, elo_hipercard: 299 }, credit_2_to_6: { visa_mastercard: 339, elo_hipercard: 369 }, credit_7_to_12: { visa_mastercard: 389, elo_hipercard: 419 }, pix: 85, anticipation_monthly: 199 }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '201':
+          description: Scheduled.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RateTableVersion' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /v1/backoffice/rate-tables/{rate_table_id}/versions/{version_id}:
+    put:
+      tags: [backoffice]
+      operationId: editScheduledRateTableVersion
+      summary: Edit a scheduled version (date and/or rates)
+      description: |
+        Only while `status = scheduled` (before its start date). Same rules as scheduling;
+        submitting the exact same date and rates is `422 no-change`. Current and previous
+        versions are read only (`409`).
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - $ref: '#/components/parameters/RateTableId'
+        - $ref: '#/components/parameters/VersionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RateVersionWrite' }
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RateTableVersion' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      tags: [backoffice]
+      operationId: cancelScheduledRateTableVersion
+      summary: Cancel a scheduled version
+      description: Only while `status = scheduled`; otherwise `409`. Other versions stay as they are.
+      security: [{ session: [], csrf: [] }]
+      parameters:
+        - $ref: '#/components/parameters/RateTableId'
+        - $ref: '#/components/parameters/VersionId'
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '204': { description: Cancelled. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  /v1/backoffice/audit-events:
+    get:
+      tags: [backoffice]
+      operationId: listAuditEvents
+      summary: Audit log (every back-office action and automatic version switch)
+      parameters:
+        - name: type
+          in: query
+          schema: { $ref: '#/components/schemas/AuditType' }
+        - { name: merchant_id, in: query, schema: { type: string } }
+        - { name: rate_table_id, in: query, schema: { type: string } }
+        - { name: actor_id, in: query, schema: { type: string } }
+        - { name: from, in: query, schema: { type: string, format: date } }
+        - { name: to, in: query, schema: { type: string, format: date } }
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '503': { $ref: '#/components/responses/ServiceUnavailable' }
+        '200':
+          description: A page of events, newest first.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+              examples: { default: { $ref: '#/components/examples/AuditLog' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: __Host-session
+      description: Opaque session id. HttpOnly, Secure, SameSite=Lax, Path=/.
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Synchronizer token from `Me.csrf_token`. Required on unsafe methods.
+
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      description: Opaque cursor from a previous `next_cursor`.
+      schema: { type: string, maxLength: 200 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Client-generated UUID, kept for 24 h.
+      schema: { type: string, format: uuid }
+      example: 3f1c9b0e-6a7d-4d2e-9f51-8a2b7c4e1d90
+    MerchantId:
+      name: merchant_id
+      in: path
+      required: true
+      schema: { type: string }
+    RateTableId:
+      name: rate_table_id
+      in: path
+      required: true
+      schema: { type: string }
+    VersionId:
+      name: version_id
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    Unauthorized:
+      description: No session or session expired.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://portal-lojista.example/problems/unauthenticated
+            title: Sua sessão expirou
+            status: 401
+            detail: Entre de novo para continuar.
+    Forbidden:
+      description: Wrong role, or CSRF token / Origin check failed (`type` tells which).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            forbidden:
+              value: { type: https://portal-lojista.example/problems/forbidden, title: Sem permissão, status: 403 }
+            csrf:
+              value: { type: https://portal-lojista.example/problems/csrf-failed, title: Requisição recusada, status: 403, detail: Recarregue a página e tente de novo. }
+    MerchantNotActive:
+      description: The merchant is under review or was rejected.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example:
+            type: https://portal-lojista.example/problems/merchant-not-active
+            title: Seu cadastro está em análise
+            status: 403
+            detail: Avisamos por e-mail assim que ele for aprovado.
+            merchant_status: under_review
+    NotFound:
+      description: Not found (or not visible to this user).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: https://portal-lojista.example/problems/not-found, title: Não encontrado, status: 404 }
+    Conflict:
+      description: The action breaks a business rule in the current state. `type` names the rule.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            version_same_day:
+              value: { type: https://portal-lojista.example/problems/version-date-taken, title: Já existe uma versão que começa em 01/01/2027, status: 409, errors: [{ field: effective_from, message: Já existe uma versão que começa em 01/01/2027. Escolha outro dia ou edite aquela versão. }] }
+            table_in_use:
+              value: { type: https://portal-lojista.example/problems/rate-table-in-use, title: Tabela em uso, status: 409, detail: Troque antes a tabela dos 2 lojistas que a usam. }
+            default_table:
+              value: { type: https://portal-lojista.example/problems/default-rate-table, title: A tabela padrão não pode ser arquivada, status: 409 }
+            version_locked:
+              value: { type: https://portal-lojista.example/problems/version-not-scheduled, title: Só versões agendadas podem ser alteradas, status: 409 }
+            pending_checks:
+              value: { type: https://portal-lojista.example/problems/pending-checks, title: Há conferências pendentes, status: 409, detail: 'Conta de recebimento: a conta está em nome de outro CNPJ.' }
+            same_table:
+              value: { type: https://portal-lojista.example/problems/same-rate-table, title: O lojista já usa esta tabela, status: 409, errors: [{ field: rate_table_id, message: Pet Shop Amigo Fiel já usa a tabela Padrão. Escolha outra ou cancele. }] }
+            not_under_review:
+              value: { type: https://portal-lojista.example/problems/merchant-not-under-review, title: Este cadastro já foi analisado, status: 409 }
+            duplicate_name:
+              value: { type: https://portal-lojista.example/problems/duplicate-rate-table-name, title: Já existe uma tabela com este nome, status: 409, errors: [{ field: name, message: Já existe uma tabela com este nome. Escolha outro. }] }
+    ValidationFailed:
+      description: Invalid input. `errors[]` lists each field.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          examples:
+            rates:
+              value:
+                type: https://portal-lojista.example/problems/validation
+                title: Confira os campos
+                status: 422
+                errors:
+                  - { field: rates.credit_2_to_6.visa_mastercard, message: Cada taxa precisa ser maior que zero e de no máximo 20%. }
+                  - { field: effective_from, message: Escolha uma data depois de hoje (25/11/2026). }
+            wrong_current_password:
+              value:
+                type: https://portal-lojista.example/problems/validation
+                title: Confira os campos
+                status: 422
+                errors: [{ field: current_password, message: A senha atual não confere. }]
+    ServiceUnavailable:
+      description: Maintenance or a dependency is down. Try again after `Retry-After`.
+      headers:
+        Retry-After: { schema: { type: integer }, description: Seconds. }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: https://portal-lojista.example/problems/service-unavailable, title: O portal está fora do ar, status: 503, detail: Tente de novo em alguns minutos. }
+    TooManyRequests:
+      description: Too many attempts.
+      headers:
+        Retry-After: { schema: { type: integer }, description: Seconds. }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+          example: { type: https://portal-lojista.example/problems/rate-limited, title: Muitas tentativas, status: 429, detail: Tente de novo em alguns minutos. }
+
+  schemas:
+    # ------------------------------------------------------------ shared
+    Problem:
+      type: object
+      description: RFC 7807. Extra members may appear (e.g. `merchant_status`).
+      required: [type, title, status]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string, description: Short message in pt-BR, safe to show. }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field: { type: string, description: JSON path of the field. }
+              message: { type: string }
+    Cents:
+      type: integer
+      format: int64
+      description: Amount in BRL cents.
+    Bp:
+      type: integer
+      minimum: 0
+      description: Basis points (1 bp = 0,01%).
+    Cnpj:
+      type: string
+      pattern: '^[0-9]{14}$'
+      description: 14 digits, no mask; check digits validated by the core.
+    NewPassword:
+      type: string
+      minLength: 8
+      maxLength: 128
+      writeOnly: true
+      description: At least 8 characters, one digit and one upper-case letter. Hashed with Argon2id.
+    Brand:
+      type: string
+      enum: [visa, mastercard, elo, hipercard, pix]
+    BrandGroup:
+      type: string
+      enum: [visa_mastercard, elo_hipercard]
+    PaymentMethod:
+      type: string
+      enum: [credit, debit, pix]
+    Product:
+      type: string
+      description: Rate row. Credit picks the row by installment count.
+      enum: [debit, credit_one_shot, credit_2_to_6, credit_7_to_12, pix]
+    Settlement:
+      type: string
+      description: 'When money lands: pix `instant`, debit `next_business_day`, credit one-shot `in_30_days`, installments `installment_every_30_days`.'
+      enum: [instant, next_business_day, in_30_days, installment_every_30_days]
+    BrandPair:
+      type: object
+      required: [visa_mastercard, elo_hipercard]
+      properties:
+        visa_mastercard: { type: integer, minimum: 1, maximum: 2000 }
+        elo_hipercard: { type: integer, minimum: 1, maximum: 2000 }
+    RateSet:
+      type: object
+      description: Every value in basis points. `anticipation_monthly` is the monthly rate used to price anticipations.
+      required: [debit, credit_one_shot, credit_2_to_6, credit_7_to_12, pix, anticipation_monthly]
+      properties:
+        debit: { $ref: '#/components/schemas/BrandPair' }
+        credit_one_shot: { $ref: '#/components/schemas/BrandPair' }
+        credit_2_to_6: { $ref: '#/components/schemas/BrandPair' }
+        credit_7_to_12: { $ref: '#/components/schemas/BrandPair' }
+        pix: { type: integer, minimum: 1, maximum: 2000 }
+        anticipation_monthly: { type: integer, minimum: 1, maximum: 2000 }
+    NetPair:
+      type: object
+      required: [visa_mastercard, elo_hipercard]
+      properties:
+        visa_mastercard: { $ref: '#/components/schemas/Cents' }
+        elo_hipercard: { $ref: '#/components/schemas/Cents' }
+    NetPer100:
+      type: object
+      description: Net in cents for every R$ 100,00 sold, per rate (so the portal never subtracts).
+      required: [debit, credit_one_shot, credit_2_to_6, credit_7_to_12, pix]
+      properties:
+        debit: { $ref: '#/components/schemas/NetPair' }
+        credit_one_shot: { $ref: '#/components/schemas/NetPair' }
+        credit_2_to_6: { $ref: '#/components/schemas/NetPair' }
+        credit_7_to_12: { $ref: '#/components/schemas/NetPair' }
+        pix: { $ref: '#/components/schemas/Cents' }
+    RateChange:
+      type: object
+      description: One rate that differs from the previous version.
+      required: [rate, brand_group, from_bp, to_bp]
+      properties:
+        rate: { type: string, enum: [debit, credit_one_shot, credit_2_to_6, credit_7_to_12, pix, anticipation_monthly] }
+        brand_group: { oneOf: [{ $ref: '#/components/schemas/BrandGroup' }, { type: 'null' }], description: Null for pix and anticipation_monthly. }
+        from_bp: { $ref: '#/components/schemas/Bp' }
+        to_bp: { $ref: '#/components/schemas/Bp' }
+    RateTableVersion:
+      type: object
+      required: [id, rate_table_id, rate_table_name, effective_from, effective_to, status, rates, net_per_100, changes]
+      properties:
+        id: { type: string }
+        rate_table_id: { type: string }
+        rate_table_name: { type: string }
+        effective_from: { type: string, format: date }
+        effective_to: { type: [string, 'null'], format: date, description: Last day in force (inclusive); null while open-ended. }
+        status: { type: string, enum: [current, scheduled, previous] }
+        rates: { $ref: '#/components/schemas/RateSet' }
+        net_per_100: { $ref: '#/components/schemas/NetPer100' }
+        changes: { type: array, description: Versus the version right before it; empty for a table's first version., items: { $ref: '#/components/schemas/RateChange' } }
+    RateVersionRef:
+      type: object
+      description: The version recorded on a sale.
+      required: [id, rate_table_id, rate_table_name, effective_from, effective_to]
+      properties:
+        id: { type: string }
+        rate_table_id: { type: string }
+        rate_table_name: { type: string }
+        effective_from: { type: string, format: date }
+        effective_to: { type: [string, 'null'], format: date }
+    MonthlyCardVolume:
+      type: string
+      enum: [up_to_20k, from_20k_to_50k, from_50k_to_100k, over_100k]
+    MerchantStatus:
+      type: string
+      enum: [under_review, active, rejected]
+
+    # ------------------------------------------------------------ session
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, maxLength: 128, writeOnly: true }
+        remember_me: { type: boolean, default: false }
+    Me:
+      type: object
+      required: [user, role, csrf_token]
+      properties:
+        user:
+          type: object
+          required: [id, name, email]
+          properties:
+            id: { type: string }
+            name: { type: string }
+            email: { type: string, format: email }
+            position: { type: [string, 'null'], description: 'Job title shown under the name (back office, e.g. "Operações").' }
+        role: { type: string, enum: [merchant, backoffice] }
+        merchant:
+          type: [object, 'null']
+          description: Present for role `merchant`.
+          required: [id, store_name, cnpj, status]
+          properties:
+            id: { type: string }
+            store_name: { type: string }
+            cnpj: { $ref: '#/components/schemas/Cnpj' }
+            status: { $ref: '#/components/schemas/MerchantStatus' }
+        csrf_token: { type: string, description: Send back in `X-CSRF-Token` on unsafe methods. }
+        session_expires_at: { type: string, format: date-time }
+    Signup:
+      type: object
+      required: [id, status, owner_name, email, store, expires_at]
+      properties:
+        id: { type: string, description: Unguessable; authorises reading the draft and step 2 only. }
+        status: { type: string, enum: [pending_store, under_review] }
+        owner_name: { type: string }
+        email: { type: string, format: email }
+        store:
+          type: [object, 'null']
+          description: Step 2 data, null until it is sent.
+          properties:
+            cnpj: { $ref: '#/components/schemas/Cnpj' }
+            store_name: { type: string }
+            monthly_card_volume: { $ref: '#/components/schemas/MonthlyCardVolume' }
+        expires_at: { type: [string, 'null'], format: date-time }
+
+    # ------------------------------------------------------------ home
+    HomeSummary:
+      type: object
+      required: [today, week, sales_today, month, anticipation_available]
+      properties:
+        today: { type: string, format: date }
+        week:
+          type: object
+          required: [from, to, total_net, received_net, today_net, upcoming_net, days, by_kind]
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+            total_net: { $ref: '#/components/schemas/Cents' }
+            received_net: { $ref: '#/components/schemas/Cents' }
+            today_net: { $ref: '#/components/schemas/Cents' }
+            upcoming_net: { $ref: '#/components/schemas/Cents' }
+            days:
+              type: array
+              items:
+                type: object
+                required: [date, status, total_net, installment_count]
+                properties:
+                  date: { type: string, format: date }
+                  status: { $ref: '#/components/schemas/DayStatus' }
+                  total_net: { $ref: '#/components/schemas/Cents' }
+                  installment_count: { type: integer }
+            by_kind:
+              type: array
+              items:
+                type: object
+                required: [kind, total_net, share_bp]
+                properties:
+                  kind: { type: string, enum: [credit_installments, credit_one_shot, debit, pix, anticipation] }
+                  total_net: { $ref: '#/components/schemas/Cents' }
+                  share_bp: { $ref: '#/components/schemas/Bp' }
+        sales_today:
+          type: object
+          required: [count, gross, last_sale_at, change_vs_yesterday_bp]
+          properties:
+            count: { type: integer }
+            gross: { $ref: '#/components/schemas/Cents' }
+            last_sale_at: { type: [string, 'null'], format: date-time }
+            change_vs_yesterday_bp: { type: [integer, 'null'], description: 'Signed; 1200 = +12%. Null when there is no base.' }
+        month:
+          type: object
+          required: [count, gross, change_vs_previous_month_bp, daily_gross]
+          properties:
+            count: { type: integer }
+            gross: { $ref: '#/components/schemas/Cents' }
+            change_vs_previous_month_bp: { type: [integer, 'null'], description: Same days of the previous month. }
+            daily_gross:
+              type: array
+              description: Gross per day from the 1st to today, for the sparkline.
+              items: { $ref: '#/components/schemas/Cents' }
+        anticipation_available:
+          type: object
+          description: Simulation of "everything expected" with today's rate, for the home card.
+          required: [installment_count, face_value, cost, net, monthly_rate_bp, last_due_date]
+          properties:
+            installment_count: { type: integer }
+            monthly_rate_bp: { $ref: '#/components/schemas/Bp' }
+            face_value: { $ref: '#/components/schemas/Cents', description: Sum of the installments' net values on their original dates. }
+            cost: { $ref: '#/components/schemas/Cents' }
+            net: { $ref: '#/components/schemas/Cents' }
+            last_due_date: { type: [string, 'null'], format: date }
+
+    # ------------------------------------------------------------ receivables
+    DayStatus:
+      type: string
+      enum: [received, today, expected]
+    Installment:
+      type: object
+      required: [id, sale_id, brand, payment_method, number, installment_count, due_date, status, gross, fee, net, sale_date, sale_gross]
+      properties:
+        id: { type: string }
+        sale_id: { type: string }
+        brand: { $ref: '#/components/schemas/Brand' }
+        payment_method: { $ref: '#/components/schemas/PaymentMethod' }
+        number: { type: integer, minimum: 1, description: 1 for one-shot. }
+        installment_count: { type: integer, minimum: 1 }
+        due_date: { type: string, format: date }
+        status: { type: string, enum: [expected, received, anticipated] }
+        gross: { $ref: '#/components/schemas/Cents' }
+        fee: { $ref: '#/components/schemas/Cents' }
+        net: { $ref: '#/components/schemas/Cents' }
+        sale_date: { type: string, format: date }
+        sale_gross: { $ref: '#/components/schemas/Cents' }
+        anticipatable: { type: boolean, description: Can be picked in a simulation now. }
+        anticipation_id: { type: [string, 'null'] }
+    AnticipationCredit:
+      type: object
+      description: Money that landed on this day from an anticipation.
+      required: [anticipation_id, installment_count, face_value, cost, net]
+      properties:
+        anticipation_id: { type: string }
+        installment_count: { type: integer }
+        face_value: { $ref: '#/components/schemas/Cents' }
+        cost: { $ref: '#/components/schemas/Cents' }
+        net: { $ref: '#/components/schemas/Cents' }
+    AnticipatableInstallmentPage:
+      type: object
+      required: [days, data, next_cursor]
+      properties:
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, days_ahead, installment_count, total_net]
+            properties:
+              date: { type: string, format: date }
+              days_ahead: { type: integer }
+              installment_count: { type: integer }
+              total_net: { $ref: '#/components/schemas/Cents' }
+        data: { type: array, items: { $ref: '#/components/schemas/Installment' } }
+        next_cursor: { type: [string, 'null'] }
+    ReceivablesWeek:
+      type: object
+      required: [from, to, total_net, previous_from, next_from, days]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        total_net: { $ref: '#/components/schemas/Cents', description: Respects the `status` filter. }
+        previous_from: { type: [string, 'null'], format: date }
+        next_from: { type: [string, 'null'], format: date }
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, status, total_net, installments, anticipations]
+            properties:
+              date: { type: string, format: date }
+              status: { $ref: '#/components/schemas/DayStatus' }
+              total_net: { $ref: '#/components/schemas/Cents' }
+              installments: { type: array, items: { $ref: '#/components/schemas/Installment' } }
+              anticipations: { type: array, items: { $ref: '#/components/schemas/AnticipationCredit' } }
+
+    # ------------------------------------------------------------ sales
+    SaleSummary:
+      type: object
+      required: [id, sold_at, brand, payment_method, installment_count, gross, fee_bp, fee, net]
+      properties:
+        id: { type: string }
+        sold_at: { type: string, format: date-time }
+        brand: { $ref: '#/components/schemas/Brand' }
+        payment_method: { $ref: '#/components/schemas/PaymentMethod' }
+        installment_count: { type: integer, minimum: 1 }
+        gross: { $ref: '#/components/schemas/Cents' }
+        fee_bp: { $ref: '#/components/schemas/Bp' }
+        fee: { $ref: '#/components/schemas/Cents' }
+        net: { $ref: '#/components/schemas/Cents' }
+    SaleDetail:
+      allOf:
+        - $ref: '#/components/schemas/SaleSummary'
+        - type: object
+          required: [status, product, settlement, rate_table_version, fee_matches_table, current_fee_bp, remainder_in_first_installment, installments, has_ledger_entries]
+          properties:
+            status:
+              type: string
+              description: '`expected` nothing paid yet; `partially_received`; `received` all paid; `anticipated` everything left was anticipated.'
+              enum: [expected, partially_received, received, anticipated]
+            product: { $ref: '#/components/schemas/Product' }
+            fee_matches_table: { type: boolean, description: True when `fee_bp` equals the rate of `rate_table_version` for this product and brand. }
+            settlement: { $ref: '#/components/schemas/Settlement' }
+            rate_table_version: { $ref: '#/components/schemas/RateVersionRef' }
+            current_fee_bp: { $ref: '#/components/schemas/Bp' }
+            remainder_in_first_installment: { type: boolean, description: True when the split was not exact and the 1st installment carries the leftover cents. }
+            has_ledger_entries: { type: boolean }
+            installments:
+              type: array
+              items:
+                type: object
+                required: [id, number, due_date, status, gross, fee, net, anticipation_id]
+                properties:
+                  id: { type: string }
+                  anticipation_id: { type: [string, 'null'] }
+                  number: { type: integer }
+                  due_date: { type: string, format: date }
+                  status: { type: string, enum: [expected, received, anticipated] }
+                  gross: { $ref: '#/components/schemas/Cents' }
+                  fee: { $ref: '#/components/schemas/Cents' }
+                  net: { $ref: '#/components/schemas/Cents' }
+    SalePage:
+      type: object
+      required: [summary, days, data, next_cursor]
+      properties:
+        summary:
+          type: object
+          required: [count, gross, net]
+          properties:
+            count: { type: integer }
+            gross: { $ref: '#/components/schemas/Cents' }
+            net: { $ref: '#/components/schemas/Cents' }
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, count, gross, net]
+            properties:
+              date: { type: string, format: date }
+              count: { type: integer }
+              gross: { $ref: '#/components/schemas/Cents' }
+              net: { $ref: '#/components/schemas/Cents' }
+        data: { type: array, items: { $ref: '#/components/schemas/SaleSummary' } }
+        next_cursor: { type: [string, 'null'] }
+
+    # ------------------------------------------------------------ ledger
+    LedgerEntry:
+      type: object
+      required: [id, posted_on, kind, description, detail, amount, balance_after]
+      properties:
+        id: { type: string }
+        posted_on: { type: string, format: date }
+        kind: { type: string, enum: [installment_settlement, anticipation_credit, anticipation_fee] }
+        description: { type: string }
+        detail: { type: string }
+        amount: { type: integer, format: int64, description: Signed cents; negative is money out. }
+        balance_after: { $ref: '#/components/schemas/Cents' }
+        sale_id: { type: [string, 'null'] }
+        anticipation_id: { type: [string, 'null'] }
+    LedgerPage:
+      type: object
+      required: [balance, days, data, next_cursor]
+      properties:
+        balance: { $ref: '#/components/schemas/Cents' }
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, count, total]
+            properties:
+              date: { type: string, format: date }
+              count: { type: integer }
+              total: { type: integer, format: int64, description: Signed cents. }
+        data: { type: array, items: { $ref: '#/components/schemas/LedgerEntry' } }
+        next_cursor: { type: [string, 'null'] }
+
+    # ------------------------------------------------------------ rates
+    MyRates:
+      type: object
+      required: [current, previous, settlement]
+      properties:
+        current: { $ref: '#/components/schemas/RateTableVersion' }
+        previous:
+          oneOf:
+            - $ref: '#/components/schemas/RateTableVersion'
+            - type: 'null'
+        settlement:
+          type: object
+          description: When each product lands.
+          required: [debit, credit_one_shot, credit_2_to_6, credit_7_to_12, pix]
+          properties:
+            debit: { $ref: '#/components/schemas/Settlement' }
+            credit_one_shot: { $ref: '#/components/schemas/Settlement' }
+            credit_2_to_6: { $ref: '#/components/schemas/Settlement' }
+            credit_7_to_12: { $ref: '#/components/schemas/Settlement' }
+            pix: { $ref: '#/components/schemas/Settlement' }
+
+    RateQuote:
+      type: object
+      required: [gross, product, fee_bp, fee, net, settlement, rate_table_version_id]
+      properties:
+        gross: { $ref: '#/components/schemas/Cents' }
+        product: { $ref: '#/components/schemas/Product' }
+        brand_group: { $ref: '#/components/schemas/BrandGroup' }
+        fee_bp: { $ref: '#/components/schemas/Bp' }
+        fee: { $ref: '#/components/schemas/Cents' }
+        net: { $ref: '#/components/schemas/Cents' }
+        settlement: { $ref: '#/components/schemas/Settlement' }
+        rate_table_version_id: { type: string }
+
+    # ------------------------------------------------------------ anticipation
+    SimulationRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode: { type: string, enum: [installments, days, until] }
+        installment_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string }, description: 'mode = installments' }
+        dates: { type: array, minItems: 1, maxItems: 60, items: { type: string, format: date }, description: 'mode = days' }
+        until: { type: string, format: date, description: 'mode = until (inclusive)' }
+    Simulation:
+      type: object
+      description: For anticipations `face_value` / `cost` / `net` play the role of gross / fee / net elsewhere.
+      required: [id, expires_at, monthly_rate_bp, installment_count, face_value, cost, net, days_ahead_min, days_ahead_max, installments]
+      properties:
+        id: { type: string }
+        expires_at: { type: string, format: date-time }
+        monthly_rate_bp: { $ref: '#/components/schemas/Bp' }
+        installment_count: { type: integer }
+        face_value: { $ref: '#/components/schemas/Cents', description: Sum of the installments' net values on their original dates. }
+        cost: { $ref: '#/components/schemas/Cents' }
+        net: { $ref: '#/components/schemas/Cents', description: What lands today if confirmed (face_value - cost). }
+        days_ahead_min: { type: integer }
+        days_ahead_max: { type: integer }
+        installments:
+          type: array
+          items:
+            type: object
+            required: [installment_id, due_date, days_ahead, face_value, cost, net]
+            properties:
+              installment_id: { type: string }
+              due_date: { type: string, format: date }
+              days_ahead: { type: integer, description: Calendar days from today to the due date. }
+              face_value: { $ref: '#/components/schemas/Cents', description: The installment's net. }
+              cost: { $ref: '#/components/schemas/Cents' }
+              net: { $ref: '#/components/schemas/Cents' }
+    Anticipation:
+      type: object
+      required: [id, created_at, credited_on, installment_count, face_value, cost, net, monthly_rate_bp, status]
+      properties:
+        id: { type: string }
+        created_at: { type: string, format: date-time }
+        credited_on: { type: string, format: date }
+        installment_count: { type: integer }
+        face_value: { $ref: '#/components/schemas/Cents' }
+        cost: { $ref: '#/components/schemas/Cents' }
+        net: { $ref: '#/components/schemas/Cents' }
+        monthly_rate_bp: { $ref: '#/components/schemas/Bp' }
+        status: { type: string, enum: [simulated, settled], description: '`simulated` while the core runs without real money (prototype phase).' }
+    AnticipationPage:
+      type: object
+      required: [total_cost, data, next_cursor]
+      properties:
+        total_cost: { $ref: '#/components/schemas/Cents' }
+        data: { type: array, items: { $ref: '#/components/schemas/Anticipation' } }
+        next_cursor: { type: [string, 'null'] }
+
+    # ------------------------------------------------------------ account
+    Account:
+      type: object
+      required: [store, bank_account, user, rate_table]
+      properties:
+        store:
+          type: object
+          required: [name, legal_name, cnpj]
+          properties:
+            name: { type: string }
+            legal_name: { type: string }
+            cnpj: { $ref: '#/components/schemas/Cnpj' }
+            address: { type: [string, 'null'] }
+        bank_account:
+          type: [object, 'null']
+          required: [bank, branch, account_masked, holder]
+          properties:
+            bank: { type: string }
+            branch: { type: string }
+            account_masked: { type: string, description: Only the last digits are ever returned to the portal. }
+            holder: { type: string }
+        user:
+          type: object
+          required: [name, email]
+          properties:
+            name: { type: string }
+            email: { type: string, format: email }
+            password_changed_at: { type: [string, 'null'], format: date-time }
+        rate_table:
+          type: object
+          required: [name, current_version_effective_from]
+          properties:
+            name: { type: string }
+            current_version_effective_from: { type: string, format: date }
+
+    # ------------------------------------------------------------ backoffice
+    MerchantListItem:
+      type: object
+      required: [id, store_name, legal_name, cnpj, city, status, signed_up_on]
+      properties:
+        id: { type: string }
+        store_name: { type: string }
+        legal_name: { type: string }
+        cnpj: { $ref: '#/components/schemas/Cnpj' }
+        city: { type: [string, 'null'] }
+        status: { $ref: '#/components/schemas/MerchantStatus' }
+        signed_up_on: { type: string, format: date }
+    MerchantPage:
+      type: object
+      required: [counts, data, next_cursor]
+      properties:
+        counts:
+          type: object
+          description: Totals regardless of the filter, for the tabs.
+          required: [total, under_review, active, rejected, matching]
+          properties:
+            total: { type: integer }
+            under_review: { type: integer }
+            active: { type: integer }
+            rejected: { type: integer }
+            matching: { type: integer, description: Merchants matching the current filter. }
+        data: { type: array, items: { $ref: '#/components/schemas/MerchantListItem' } }
+        next_cursor: { type: [string, 'null'] }
+    OnboardingCheck:
+      type: object
+      description: Simulated for now (no real Receita / bank lookup).
+      required: [kind, status, message]
+      properties:
+        kind: { type: string, enum: [cnpj_status, account_holder, duplicate_registration] }
+        status: { type: string, enum: [ok, pending] }
+        message: { type: string }
+    BankAccountWrite:
+      type: object
+      required: [bank, branch, account]
+      properties:
+        bank: { type: string, minLength: 2, maxLength: 80 }
+        branch: { type: string, pattern: '^[0-9]{3,5}$' }
+        account: { type: string, pattern: '^[0-9]{3,12}-?[0-9Xx]$' }
+    MerchantCreate:
+      type: object
+      required: [store_name, legal_name, cnpj, owner_name, owner_email, bank_account, rate_table_id]
+      properties:
+        store_name: { type: string, minLength: 2, maxLength: 120 }
+        legal_name: { type: string, minLength: 3, maxLength: 160 }
+        cnpj: { $ref: '#/components/schemas/Cnpj' }
+        owner_name: { type: string, minLength: 3, maxLength: 120 }
+        owner_email: { type: string, format: email, maxLength: 254 }
+        bank_account: { $ref: '#/components/schemas/BankAccountWrite' }
+        rate_table_id: { type: string }
+    MerchantDetail:
+      allOf:
+        - $ref: '#/components/schemas/MerchantListItem'
+        - type: object
+          required: [owner_name, owner_email, bank_account, rate_table, onboarding_checks, rejection_reason]
+          properties:
+            owner_name: { type: string }
+            owner_email: { type: string, format: email }
+            bank_account:
+              type: [object, 'null']
+              description: Full account for the back office (needed for the holder check).
+              properties:
+                bank: { type: string }
+                branch: { type: string }
+                account: { type: string }
+                holder: { type: [string, 'null'], description: Account holder as returned by the bank check. }
+            rate_table:
+              type: [object, 'null']
+              description: Null when rejected.
+              required: [id, name, current_version_effective_from]
+              properties:
+                id: { type: string }
+                name: { type: string }
+                current_version_effective_from: { type: string, format: date }
+            onboarding_checks: { type: array, items: { $ref: '#/components/schemas/OnboardingCheck' } }
+            rejection_reason: { type: [string, 'null'] }
+    RateTableListItem:
+      type: object
+      required: [id, name, is_default, merchant_count, next_change_on, scheduled_count, current]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        is_default: { type: boolean, description: Used for portal sign-ups. Cannot be archived. }
+        merchant_count: { type: integer, description: Merchants using the table (active and under review); must be 0 to archive. }
+        next_change_on: { type: [string, 'null'], format: date }
+        scheduled_count: { type: integer }
+        current: { $ref: '#/components/schemas/RateTableVersion' }
+    RateTablePage:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/RateTableListItem' } }
+        next_cursor: { type: [string, 'null'] }
+    RateTableDetail:
+      allOf:
+        - $ref: '#/components/schemas/RateTableListItem'
+        - type: object
+          required: [archivable, scheduled, previous]
+          properties:
+            archivable: { type: boolean }
+            scheduled: { type: array, description: Ascending by date. Editable and cancellable., items: { $ref: '#/components/schemas/RateTableVersion' } }
+            previous: { type: array, description: Descending by date. Read only., items: { $ref: '#/components/schemas/RateTableVersion' } }
+    RateVersionWrite:
+      type: object
+      required: [effective_from, rates]
+      properties:
+        effective_from: { type: string, format: date }
+        rates: { $ref: '#/components/schemas/RateSet' }
+    AuditType:
+      type: string
+      enum: [merchant, rates]
+    AuditEvent:
+      type: object
+      description: |
+        `type` groups actions for the filter: `merchant` = created / approved / rejected;
+        `rates` = every rate action, **including `merchant_rate_table_changed`** (its
+        `target` is the merchant, so it also shows up with `merchant_id`).
+      required: [id, occurred_at, actor, type, action, target, summary, before_text, after_text, before, after]
+      properties:
+        id: { type: string }
+        occurred_at: { type: string, format: date-time }
+        actor:
+          type: object
+          required: [kind, name]
+          properties:
+            kind: { type: string, enum: [user, system] }
+            id: { type: [string, 'null'] }
+            name: { type: string }
+        type: { $ref: '#/components/schemas/AuditType' }
+        action:
+          type: string
+          enum: [merchant_created, merchant_approved, merchant_rejected, merchant_rate_table_changed, rate_table_created, rate_table_archived, rate_version_scheduled, rate_version_edited, rate_version_cancelled, rate_version_started]
+        target:
+          type: object
+          required: [kind, id, name]
+          properties:
+            kind: { type: string, enum: [merchant, rate_table] }
+            id: { type: string }
+            name: { type: string }
+        summary: { type: string, description: Human sentence in pt-BR, ready to show. }
+        before_text: { type: string, description: 'pt-BR, ready to show in the "Antes" column.' }
+        after_text: { type: string, description: 'pt-BR, ready to show in the "Depois" column.' }
+        before: { description: State before (JSON object or null for creations)., type: [object, 'null'] }
+        after: { description: State after., type: [object, 'null'] }
+    AuditPage:
+      type: object
+      required: [data, next_cursor]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/AuditEvent' } }
+        next_cursor: { type: [string, 'null'] }
+
+  examples:
+    AnticipatableInstallments:
+      summary: 'First page (limit=4) of the 15 installments the merchant can anticipate'
+      value:
+        days:
+          - { date: '2026-11-26', days_ahead: 1, installment_count: 4, total_net: 230792 }
+          - { date: '2026-11-27', days_ahead: 2, installment_count: 4, total_net: 180581 }
+          - { date: '2026-11-30', days_ahead: 5, installment_count: 2, total_net: 89082 }
+          - { date: '2026-12-01', days_ahead: 6, installment_count: 1, total_net: 26852 }
+          - { date: '2026-12-02', days_ahead: 7, installment_count: 1, total_net: 48150 }
+          - { date: '2026-12-03', days_ahead: 8, installment_count: 1, total_net: 33705 }
+          - { date: '2026-12-04', days_ahead: 9, installment_count: 2, total_net: 53148 }
+        data:
+          - id: 'ins_20261027_99680_1'
+            sale_id: 'sal_20261027_99680'
+            brand: 'visa'
+            payment_method: 'credit'
+            number: 1
+            installment_count: 1
+            due_date: '2026-11-26'
+            status: 'expected'
+            gross: 99680
+            fee: 2881
+            net: 96799
+            sale_date: '2026-10-27'
+            sale_gross: 99680
+            anticipatable: true
+            anticipation_id: null
+          - id: 'ins_20260530_553200_6'
+            sale_id: 'sal_20260530_553200'
+            brand: 'mastercard'
+            payment_method: 'credit'
+            number: 6
+            installment_count: 12
+            due_date: '2026-11-26'
+            status: 'expected'
+            gross: 46100
+            fee: 2029
+            net: 44071
+            sale_date: '2026-05-30'
+            sale_gross: 553200
+            anticipatable: true
+            anticipation_id: null
+          - id: 'ins_20261027_52520_1'
+            sale_id: 'sal_20261027_52520'
+            brand: 'mastercard'
+            payment_method: 'credit'
+            number: 1
+            installment_count: 1
+            due_date: '2026-11-26'
+            status: 'expected'
+            gross: 52520
+            fee: 1518
+            net: 51002
+            sale_date: '2026-10-27'
+            sale_gross: 52520
+            anticipatable: true
+            anticipation_id: null
+          - id: 'ins_20260927_81000_2'
+            sale_id: 'sal_20260927_81000'
+            brand: 'elo'
+            payment_method: 'credit'
+            number: 2
+            installment_count: 2
+            due_date: '2026-11-26'
+            status: 'expected'
+            gross: 40500
+            fee: 1580
+            net: 38920
+            sale_date: '2026-09-27'
+            sale_gross: 81000
+            anticipatable: true
+            anticipation_id: null
+        next_cursor: 'eyJhZnRlciI6Imluc18yMDI2MDkyN184MTAwMF8yIn0'
+    MeMerchant:
+      value:
+        user: { id: usr_carla, name: Carla Mendes, email: carla@ateliecarla.com.br, position: null }
+        role: merchant
+        merchant: { id: mer_03, store_name: Ateliê Carla, cnpj: '12345678000190', status: active }
+        csrf_token: kG7vQ2nZ8xW1pL4tR9sY6cH3
+        session_expires_at: '2026-12-25T09:00:00-03:00'
+    MeBackoffice:
+      value:
+        user: { id: usr_rafael, name: Rafael Souza, email: rafael@backoffice.example, position: Operações }
+        role: backoffice
+        merchant: null
+        csrf_token: P2mX8qL5vN1cT7wZ4rB9yK3e
+        session_expires_at: '2026-11-25T21:00:00-03:00'
+
+    Home:
+      value:
+        today: '2026-11-25'
+        week:
+          from: '2026-11-23'
+          to: '2026-11-27'
+          total_net: 762664
+          received_net: 209881
+          today_net: 141410
+          upcoming_net: 411373
+          days:
+            - { date: '2026-11-23', status: received, total_net: 112023, installment_count: 4 }
+            - { date: '2026-11-24', status: received, total_net: 97858, installment_count: 3 }
+            - { date: '2026-11-25', status: today, total_net: 141410, installment_count: 4 }
+            - { date: '2026-11-26', status: expected, total_net: 230792, installment_count: 4 }
+            - { date: '2026-11-27', status: expected, total_net: 180581, installment_count: 4 }
+          by_kind:
+            - { kind: credit_installments, total_net: 473997, share_bp: 6215 }
+            - { kind: credit_one_shot, total_net: 224799, share_bp: 2948 }
+            - { kind: debit, total_net: 63868, share_bp: 837 }
+        sales_today: { count: 5, gross: 184000, last_sale_at: '2026-11-25T14:32:00-03:00', change_vs_yesterday_bp: 1200 }
+        month:
+          count: 212
+          gross: 3842000
+          change_vs_previous_month_bp: 800
+          daily_gross: [121000, 138000, 149000, 112000, 165000, 172000, 98000, 143000, 156000, 161000, 134000, 179000, 188000, 105000, 147000, 162000, 158000, 139000, 191000, 204000, 148700, 153000, 170000, 164300, 184000]
+        anticipation_available: { installment_count: 15, face_value: 662310, cost: 1516, net: 660794, monthly_rate_bp: 199, last_due_date: '2026-12-04' }
+
+    ReceivablesWeek:
+      summary: Week of 23–27 Nov, no filter
+      value:
+        from: '2026-11-23'
+        to: '2026-11-27'
+        total_net: 762664
+        previous_from: null
+        next_from: '2026-11-30'
+        days:
+          - date: '2026-11-23'
+            status: received
+            total_net: 112023
+            anticipations: []
+            installments:
+              - { id: ins_20260924_128400_2, sale_id: sal_20260924_128400, brand: visa, payment_method: credit, number: 2, installment_count: 3, due_date: '2026-11-23', status: received, gross: 42800, fee: 1584, net: 41216, sale_date: '2026-09-24', sale_gross: 128400, anticipatable: false, anticipation_id: null }
+              - { id: ins_20261024_59900_1, sale_id: sal_20261024_59900, brand: mastercard, payment_method: credit, number: 1, installment_count: 2, due_date: '2026-11-23', status: received, gross: 29950, fee: 1108, net: 28842, sale_date: '2026-10-24', sale_gross: 59900, anticipatable: false, anticipation_id: null }
+              - { id: ins_20261120_17760_1, sale_id: sal_20261120_17760, brand: elo, payment_method: debit, number: 1, installment_count: 1, due_date: '2026-11-23', status: received, gross: 17760, fee: 300, net: 17460, sale_date: '2026-11-20', sale_gross: 17760, anticipatable: false, anticipation_id: null }
+              - { id: ins_20260626_153000_5, sale_id: sal_20260626_153000, brand: mastercard, payment_method: credit, number: 5, installment_count: 6, due_date: '2026-11-23', status: received, gross: 25500, fee: 995, net: 24505, sale_date: '2026-06-26', sale_gross: 153000, anticipatable: false, anticipation_id: null }
+          - date: '2026-11-24'
+            status: received
+            total_net: 97858
+            anticipations: []
+            installments:
+              - { id: ins_20261123_23760_1, sale_id: sal_20261123_23760, brand: visa, payment_method: debit, number: 1, installment_count: 1, due_date: '2026-11-24', status: received, gross: 23760, fee: 354, net: 23406, sale_date: '2026-11-23', sale_gross: 23760, anticipatable: false, anticipation_id: null }
+              - { id: ins_20260826_329000_3, sale_id: sal_20260826_329000, brand: mastercard, payment_method: credit, number: 3, installment_count: 10, due_date: '2026-11-24', status: received, gross: 32900, fee: 1448, net: 31452, sale_date: '2026-08-26', sale_gross: 329000, anticipatable: false, anticipation_id: null }
+              - { id: ins_20261025_44280_1, sale_id: sal_20261025_44280, brand: visa, payment_method: credit, number: 1, installment_count: 1, due_date: '2026-11-24', status: received, gross: 44280, fee: 1280, net: 43000, sale_date: '2026-10-25', sale_gross: 44280, anticipatable: false, anticipation_id: null }
+          - date: '2026-11-25'
+            status: today
+            total_net: 141410
+            anticipations: []
+            installments:
+              - { id: ins_20260926_216600_2, sale_id: sal_20260926_216600, brand: mastercard, payment_method: credit, number: 2, installment_count: 4, due_date: '2026-11-25', status: received, gross: 54150, fee: 2004, net: 52146, sale_date: '2026-09-26', sale_gross: 216600, anticipatable: false, anticipation_id: null }
+              - { id: ins_20260728_242100_4, sale_id: sal_20260728_242100, brand: visa, payment_method: credit, number: 4, installment_count: 6, due_date: '2026-11-25', status: received, gross: 40350, fee: 1574, net: 38776, sale_date: '2026-07-28', sale_gross: 242100, anticipatable: false, anticipation_id: null }
+              - { id: ins_20261026_85800_1, sale_id: sal_20261026_85800, brand: elo, payment_method: credit, number: 1, installment_count: 3, due_date: '2026-11-25', status: received, gross: 28600, fee: 1114, net: 27486, sale_date: '2026-10-26', sale_gross: 85800, anticipatable: false, anticipation_id: null }
+              - { id: ins_20261124_23350_1, sale_id: sal_20261124_23350, brand: visa, payment_method: debit, number: 1, installment_count: 1, due_date: '2026-11-25', status: received, gross: 23350, fee: 348, net: 23002, sale_date: '2026-11-24', sale_gross: 23350, anticipatable: false, anticipation_id: null }
+          - date: '2026-11-26'
+            status: expected
+            total_net: 230792
+            anticipations: []
+            installments:
+              - { id: ins_20261027_99680_1, sale_id: sal_20261027_99680, brand: visa, payment_method: credit, number: 1, installment_count: 1, due_date: '2026-11-26', status: expected, gross: 99680, fee: 2881, net: 96799, sale_date: '2026-10-27', sale_gross: 99680, anticipatable: true, anticipation_id: null }
+              - { id: ins_20260530_553200_6, sale_id: sal_20260530_553200, brand: mastercard, payment_method: credit, number: 6, installment_count: 12, due_date: '2026-11-26', status: expected, gross: 46100, fee: 2029, net: 44071, sale_date: '2026-05-30', sale_gross: 553200, anticipatable: true, anticipation_id: null }
+              - { id: ins_20261027_52520_1, sale_id: sal_20261027_52520, brand: mastercard, payment_method: credit, number: 1, installment_count: 1, due_date: '2026-11-26', status: expected, gross: 52520, fee: 1518, net: 51002, sale_date: '2026-10-27', sale_gross: 52520, anticipatable: true, anticipation_id: null }
+              - { id: ins_20260927_81000_2, sale_id: sal_20260927_81000, brand: elo, payment_method: credit, number: 2, installment_count: 2, due_date: '2026-11-26', status: expected, gross: 40500, fee: 1580, net: 38920, sale_date: '2026-09-27', sale_gross: 81000, anticipatable: true, anticipation_id: null }
+          - date: '2026-11-27'
+            status: expected
+            total_net: 180581
+            anticipations: []
+            installments:
+              - { id: ins_20260828_126000_3, sale_id: sal_20260828_126000, brand: visa, payment_method: credit, number: 3, installment_count: 3, due_date: '2026-11-27', status: expected, gross: 42000, fee: 1638, net: 40362, sale_date: '2026-08-28', sale_gross: 126000, anticipatable: true, anticipation_id: null }
+              - { id: ins_20260928_318000_2, sale_id: sal_20260928_318000, brand: mastercard, payment_method: credit, number: 2, installment_count: 5, due_date: '2026-11-27', status: expected, gross: 63600, fee: 2354, net: 61246, sale_date: '2026-09-28', sale_gross: 318000, anticipatable: true, anticipation_id: null }
+              - { id: ins_20261028_35010_1, sale_id: sal_20261028_35010, brand: visa, payment_method: credit, number: 1, installment_count: 1, due_date: '2026-11-27', status: expected, gross: 35010, fee: 1012, net: 33998, sale_date: '2026-10-28', sale_gross: 35010, anticipatable: true, anticipation_id: null }
+              - { id: ins_20261028_93600_1, sale_id: sal_20261028_93600, brand: hipercard, payment_method: credit, number: 1, installment_count: 2, due_date: '2026-11-27', status: expected, gross: 46800, fee: 1825, net: 44975, sale_date: '2026-10-28', sale_gross: 93600, anticipatable: true, anticipation_id: null }
+
+    SalesToday:
+      summary: period=today
+      value:
+        summary: { count: 5, gross: 184000, net: 177969 }
+        days:
+          - { date: '2026-11-25', count: 5, gross: 184000, net: 177969 }
+        data:
+          - { id: sal_20261125_1432, sold_at: '2026-11-25T14:32:00-03:00', brand: visa, payment_method: credit, installment_count: 3, gross: 42000, fee_bp: 370, fee: 1554, net: 40446 }
+          - { id: sal_20261125_1310, sold_at: '2026-11-25T13:10:00-03:00', brand: pix, payment_method: pix, installment_count: 1, gross: 8990, fee_bp: 100, fee: 90, net: 8900 }
+          - { id: sal_20261125_1147, sold_at: '2026-11-25T11:47:00-03:00', brand: mastercard, payment_method: debit, installment_count: 1, gross: 15600, fee_bp: 149, fee: 232, net: 15368 }
+          - { id: sal_20261125_1005, sold_at: '2026-11-25T10:05:00-03:00', brand: elo, payment_method: credit, installment_count: 1, gross: 31000, fee_bp: 309, fee: 958, net: 30042 }
+          - { id: sal_20261125_0921, sold_at: '2026-11-25T09:21:00-03:00', brand: visa, payment_method: credit, installment_count: 6, gross: 86410, fee_bp: 370, fee: 3197, net: 83213 }
+        next_cursor: null
+
+    SaleToday3x:
+      summary: Visa credit 3x sold today (table in force)
+      value:
+        id: sal_20261125_1432
+        sold_at: '2026-11-25T14:32:00-03:00'
+        brand: visa
+        payment_method: credit
+        installment_count: 3
+        status: expected
+        fee_matches_table: true
+        product: credit_2_to_6
+        settlement: installment_every_30_days
+        gross: 42000
+        fee_bp: 370
+        fee: 1554
+        net: 40446
+        current_fee_bp: 370
+        rate_table_version: { id: rtv_padrao_20260901, rate_table_id: rt_padrao, rate_table_name: Padrão, effective_from: '2026-09-01', effective_to: null }
+        remainder_in_first_installment: false
+        has_ledger_entries: false
+        installments:
+          - { id: ins_20261125_1432_1, number: 1, due_date: '2026-12-25', status: expected, gross: 14000, fee: 518, net: 13482, anticipation_id: null }
+          - { id: ins_20261125_1432_2, number: 2, due_date: '2027-01-25', status: expected, gross: 14000, fee: 518, net: 13482, anticipation_id: null }
+          - { id: ins_20261125_1432_3, number: 3, due_date: '2027-02-25', status: expected, gross: 14000, fee: 518, net: 13482, anticipation_id: null }
+    SaleOldTable12x:
+      summary: Mastercard 12x sold on 30/05 — keeps the previous table's 4,40% (today it would be 4,20%)
+      value:
+        id: sal_20260530_553200
+        sold_at: '2026-05-30T15:00:00-03:00'
+        brand: mastercard
+        payment_method: credit
+        installment_count: 12
+        status: partially_received
+        fee_matches_table: true
+        product: credit_7_to_12
+        settlement: installment_every_30_days
+        gross: 553200
+        fee_bp: 440
+        fee: 24341
+        net: 528859
+        current_fee_bp: 420
+        rate_table_version: { id: rtv_padrao_20260301, rate_table_id: rt_padrao, rate_table_name: Padrão, effective_from: '2026-03-01', effective_to: '2026-08-31' }
+        remainder_in_first_installment: true
+        has_ledger_entries: true
+        installments:
+          - { id: ins_20260530_553200_1, number: 1, due_date: '2026-06-26', status: received, gross: 46100, fee: 2022, net: 44078, anticipation_id: null }
+          - { id: ins_20260530_553200_2, number: 2, due_date: '2026-07-26', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_3, number: 3, due_date: '2026-08-26', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_4, number: 4, due_date: '2026-09-26', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_5, number: 5, due_date: '2026-10-26', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_6, number: 6, due_date: '2026-11-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_7, number: 7, due_date: '2026-12-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_8, number: 8, due_date: '2027-01-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_9, number: 9, due_date: '2027-02-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_10, number: 10, due_date: '2027-03-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_11, number: 11, due_date: '2027-04-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_12, number: 12, due_date: '2027-05-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+
+    Ledger:
+      summary: November, newest first (first page)
+      value:
+        balance: 351291
+        days:
+          - { date: '2026-11-25', count: 4, total: 141410 }
+          - { date: '2026-11-24', count: 3, total: 97858 }
+          - { date: '2026-11-23', count: 4, total: 112023 }
+        data:
+          - { id: led_0011, posted_on: '2026-11-25', kind: installment_settlement, description: Recebimento · Visa débito, detail: Venda de 24/11, amount: 23002, balance_after: 351291, sale_id: sal_20261124_23350, anticipation_id: null }
+          - { id: led_0010, posted_on: '2026-11-25', kind: installment_settlement, description: Recebimento · Elo crédito, detail: Parcela 1 de 3 · venda de 26/10, amount: 27486, balance_after: 328289, sale_id: sal_20261026_85800, anticipation_id: null }
+          - { id: led_0009, posted_on: '2026-11-25', kind: installment_settlement, description: Recebimento · Visa crédito, detail: Parcela 4 de 6 · venda de 28/07, amount: 38776, balance_after: 300803, sale_id: sal_20260728_242100, anticipation_id: null }
+          - { id: led_0008, posted_on: '2026-11-25', kind: installment_settlement, description: Recebimento · Mastercard crédito, detail: Parcela 2 de 4 · venda de 26/09, amount: 52146, balance_after: 262027, sale_id: sal_20260926_216600, anticipation_id: null }
+          - { id: led_0007, posted_on: '2026-11-24', kind: installment_settlement, description: Recebimento · Visa crédito, detail: Venda de 25/10, amount: 43000, balance_after: 209881, sale_id: sal_20261025_44280, anticipation_id: null }
+        next_cursor: eyJiZWZvcmUiOiJsZWRfMDAwNyJ9
+
+    MyRates:
+      value:
+        current:
+          id: 'rtv_padrao_20260901'
+          rate_table_id: 'rt_padrao'
+          rate_table_name: 'Padrão'
+          effective_from: '2026-09-01'
+          effective_to: null
+          status: 'current'
+          rates:
+            debit: { visa_mastercard: 149, elo_hipercard: 169 }
+            credit_one_shot: { visa_mastercard: 289, elo_hipercard: 309 }
+            credit_2_to_6: { visa_mastercard: 370, elo_hipercard: 390 }
+            credit_7_to_12: { visa_mastercard: 420, elo_hipercard: 440 }
+            pix: 100
+            anticipation_monthly: 199
+          net_per_100:
+            debit: { visa_mastercard: 9851, elo_hipercard: 9831 }
+            credit_one_shot: { visa_mastercard: 9711, elo_hipercard: 9691 }
+            credit_2_to_6: { visa_mastercard: 9630, elo_hipercard: 9610 }
+            credit_7_to_12: { visa_mastercard: 9580, elo_hipercard: 9560 }
+            pix: 9900
+          changes:
+            - { rate: 'debit', brand_group: 'visa_mastercard', from_bp: 169, to_bp: 149 }
+            - { rate: 'debit', brand_group: 'elo_hipercard', from_bp: 189, to_bp: 169 }
+            - { rate: 'credit_one_shot', brand_group: 'visa_mastercard', from_bp: 309, to_bp: 289 }
+            - { rate: 'credit_one_shot', brand_group: 'elo_hipercard', from_bp: 329, to_bp: 309 }
+            - { rate: 'credit_2_to_6', brand_group: 'visa_mastercard', from_bp: 390, to_bp: 370 }
+            - { rate: 'credit_2_to_6', brand_group: 'elo_hipercard', from_bp: 410, to_bp: 390 }
+            - { rate: 'credit_7_to_12', brand_group: 'visa_mastercard', from_bp: 440, to_bp: 420 }
+            - { rate: 'credit_7_to_12', brand_group: 'elo_hipercard', from_bp: 460, to_bp: 440 }
+            - { rate: 'pix', brand_group: null, from_bp: 120, to_bp: 100 }
+        previous:
+          id: 'rtv_padrao_20260301'
+          rate_table_id: 'rt_padrao'
+          rate_table_name: 'Padrão'
+          effective_from: '2026-03-01'
+          effective_to: '2026-08-31'
+          status: 'previous'
+          rates:
+            debit: { visa_mastercard: 169, elo_hipercard: 189 }
+            credit_one_shot: { visa_mastercard: 309, elo_hipercard: 329 }
+            credit_2_to_6: { visa_mastercard: 390, elo_hipercard: 410 }
+            credit_7_to_12: { visa_mastercard: 440, elo_hipercard: 460 }
+            pix: 120
+            anticipation_monthly: 199
+          net_per_100:
+            debit: { visa_mastercard: 9831, elo_hipercard: 9811 }
+            credit_one_shot: { visa_mastercard: 9691, elo_hipercard: 9671 }
+            credit_2_to_6: { visa_mastercard: 9610, elo_hipercard: 9590 }
+            credit_7_to_12: { visa_mastercard: 9560, elo_hipercard: 9540 }
+            pix: 9880
+          changes: []
+        settlement:
+          debit: 'next_business_day'
+          credit_one_shot: 'in_30_days'
+          credit_2_to_6: 'installment_every_30_days'
+          credit_7_to_12: 'installment_every_30_days'
+          pix: 'instant'
+
+    SimulationUntilFriday:
+      summary: 'mode=until, until=2026-11-27: everything due Thu and Fri'
+      value:
+        id: 'sim_9fK2wQ7rT1'
+        expires_at: '2026-11-25T15:50:00-03:00'
+        monthly_rate_bp: 199
+        installment_count: 8
+        face_value: 411373
+        cost: 393
+        net: 410980
+        days_ahead_min: 1
+        days_ahead_max: 2
+        installments:
+          - { installment_id: 'ins_20261027_99680_1', due_date: '2026-11-26', days_ahead: 1, face_value: 96799, cost: 64, net: 96735 }
+          - { installment_id: 'ins_20260530_553200_6', due_date: '2026-11-26', days_ahead: 1, face_value: 44071, cost: 29, net: 44042 }
+          - { installment_id: 'ins_20261027_52520_1', due_date: '2026-11-26', days_ahead: 1, face_value: 51002, cost: 34, net: 50968 }
+          - { installment_id: 'ins_20260927_81000_2', due_date: '2026-11-26', days_ahead: 1, face_value: 38920, cost: 26, net: 38894 }
+          - { installment_id: 'ins_20260828_126000_3', due_date: '2026-11-27', days_ahead: 2, face_value: 40362, cost: 54, net: 40308 }
+          - { installment_id: 'ins_20260928_318000_2', due_date: '2026-11-27', days_ahead: 2, face_value: 61246, cost: 81, net: 61165 }
+          - { installment_id: 'ins_20261028_35010_1', due_date: '2026-11-27', days_ahead: 2, face_value: 33998, cost: 45, net: 33953 }
+          - { installment_id: 'ins_20261028_93600_1', due_date: '2026-11-27', days_ahead: 2, face_value: 44975, cost: 60, net: 44915 }
+    AnticipationDone:
+      value: { id: ant_20261125_01, created_at: '2026-11-25T15:41:12-03:00', credited_on: '2026-11-25', installment_count: 8, face_value: 411373, cost: 393, net: 410980, monthly_rate_bp: 199, status: simulated }
+    AnticipationHistory:
+      value:
+        total_cost: 3291
+        data:
+          - { id: ant_20261112_01, created_at: '2026-11-12T10:20:00-03:00', credited_on: '2026-11-12', installment_count: 3, face_value: 124000, cost: 987, net: 123013, monthly_rate_bp: 199, status: simulated }
+          - { id: ant_20261028_01, created_at: '2026-10-28T16:05:00-03:00', credited_on: '2026-10-28', installment_count: 5, face_value: 231550, cost: 2304, net: 229246, monthly_rate_bp: 199, status: simulated }
+        next_cursor: null
+
+    MerchantList:
+      summary: First page, no filter
+      value:
+        counts: { total: 28, under_review: 2, active: 25, rejected: 1, matching: 28 }
+        data:
+          - { id: mer_01, store_name: Padaria Trigo Bom, legal_name: Trigo Bom Panificação Ltda., cnpj: '45987321000110', city: 'Contagem, MG', status: under_review, signed_up_on: '2026-11-24' }
+          - { id: mer_02, store_name: Pet Shop Amigo Fiel, legal_name: Amigo Fiel Comércio de Produtos Pet Ltda., cnpj: '31204556000172', city: 'Betim, MG', status: under_review, signed_up_on: '2026-11-23' }
+          - { id: mer_03, store_name: Ateliê Carla, legal_name: Carla Mendes Confecções Ltda., cnpj: '12345678000190', city: 'Belo Horizonte, MG', status: active, signed_up_on: '2026-03-14' }
+          - { id: mer_04, store_name: Mercearia do Bairro, legal_name: Mercearia do Bairro Ltda., cnpj: '27650118000134', city: 'Sabará, MG', status: active, signed_up_on: '2026-11-24' }
+          - { id: mer_08, store_name: Floricultura Jardim, legal_name: Jardim Flores e Plantas Ltda., cnpj: '63409227000183', city: 'Belo Horizonte, MG', status: rejected, signed_up_on: '2026-11-10' }
+        next_cursor: eyJhZnRlciI6Im1lcl8wOCJ9
+    MerchantUnderReview:
+      summary: Under review, bank-account holder check pending
+      value:
+        id: mer_02
+        store_name: Pet Shop Amigo Fiel
+        legal_name: Amigo Fiel Comércio de Produtos Pet Ltda.
+        cnpj: '31204556000172'
+        city: 'Betim, MG'
+        status: under_review
+        signed_up_on: '2026-11-23'
+        owner_name: Bruno Teixeira
+        owner_email: bruno@amigofiel.example
+        bank_account: { bank: Banco Modelo (999), branch: '1830', account: 40721-9, holder: Teixeira Distribuidora Ltda. }
+        rate_table: { id: rt_padrao, name: Padrão, current_version_effective_from: '2026-09-01' }
+        rejection_reason: null
+        onboarding_checks:
+          - { kind: cnpj_status, status: ok, message: Ativa na consulta cadastral }
+          - { kind: account_holder, status: pending, message: A conta está em nome de outro CNPJ }
+          - { kind: duplicate_registration, status: ok, message: Nenhum outro cadastro com este CNPJ }
+
+    RateTableList:
+      value:
+        data:
+          - id: 'rt_padrao'
+            name: 'Padrão'
+            is_default: true
+            merchant_count: 25
+            next_change_on: null
+            scheduled_count: 0
+            current:
+              id: 'rtv_padrao_20260901'
+              rate_table_id: 'rt_padrao'
+              rate_table_name: 'Padrão'
+              effective_from: '2026-09-01'
+              effective_to: null
+              status: 'current'
+              rates:
+                debit: { visa_mastercard: 149, elo_hipercard: 169 }
+                credit_one_shot: { visa_mastercard: 289, elo_hipercard: 309 }
+                credit_2_to_6: { visa_mastercard: 370, elo_hipercard: 390 }
+                credit_7_to_12: { visa_mastercard: 420, elo_hipercard: 440 }
+                pix: 100
+                anticipation_monthly: 199
+              net_per_100:
+                debit: { visa_mastercard: 9851, elo_hipercard: 9831 }
+                credit_one_shot: { visa_mastercard: 9711, elo_hipercard: 9691 }
+                credit_2_to_6: { visa_mastercard: 9630, elo_hipercard: 9610 }
+                credit_7_to_12: { visa_mastercard: 9580, elo_hipercard: 9560 }
+                pix: 9900
+              changes:
+                - { rate: 'debit', brand_group: 'visa_mastercard', from_bp: 169, to_bp: 149 }
+                - { rate: 'debit', brand_group: 'elo_hipercard', from_bp: 189, to_bp: 169 }
+                - { rate: 'credit_one_shot', brand_group: 'visa_mastercard', from_bp: 309, to_bp: 289 }
+                - { rate: 'credit_one_shot', brand_group: 'elo_hipercard', from_bp: 329, to_bp: 309 }
+                - { rate: 'credit_2_to_6', brand_group: 'visa_mastercard', from_bp: 390, to_bp: 370 }
+                - { rate: 'credit_2_to_6', brand_group: 'elo_hipercard', from_bp: 410, to_bp: 390 }
+                - { rate: 'credit_7_to_12', brand_group: 'visa_mastercard', from_bp: 440, to_bp: 420 }
+                - { rate: 'credit_7_to_12', brand_group: 'elo_hipercard', from_bp: 460, to_bp: 440 }
+                - { rate: 'pix', brand_group: null, from_bp: 120, to_bp: 100 }
+          - id: 'rt_varejo'
+            name: 'Varejo parcelado'
+            is_default: false
+            merchant_count: 2
+            next_change_on: '2027-01-01'
+            scheduled_count: 2
+            current:
+              id: 'rtv_varejo_20261001'
+              rate_table_id: 'rt_varejo'
+              rate_table_name: 'Varejo parcelado'
+              effective_from: '2026-10-01'
+              effective_to: '2026-12-31'
+              status: 'current'
+              rates:
+                debit: { visa_mastercard: 139, elo_hipercard: 159 }
+                credit_one_shot: { visa_mastercard: 279, elo_hipercard: 299 }
+                credit_2_to_6: { visa_mastercard: 349, elo_hipercard: 369 }
+                credit_7_to_12: { visa_mastercard: 399, elo_hipercard: 419 }
+                pix: 90
+                anticipation_monthly: 199
+              net_per_100:
+                debit: { visa_mastercard: 9861, elo_hipercard: 9841 }
+                credit_one_shot: { visa_mastercard: 9721, elo_hipercard: 9701 }
+                credit_2_to_6: { visa_mastercard: 9651, elo_hipercard: 9631 }
+                credit_7_to_12: { visa_mastercard: 9601, elo_hipercard: 9581 }
+                pix: 9910
+              changes:
+                - { rate: 'debit', brand_group: 'visa_mastercard', from_bp: 149, to_bp: 139 }
+                - { rate: 'debit', brand_group: 'elo_hipercard', from_bp: 169, to_bp: 159 }
+                - { rate: 'credit_one_shot', brand_group: 'visa_mastercard', from_bp: 289, to_bp: 279 }
+                - { rate: 'credit_one_shot', brand_group: 'elo_hipercard', from_bp: 309, to_bp: 299 }
+                - { rate: 'credit_2_to_6', brand_group: 'visa_mastercard', from_bp: 365, to_bp: 349 }
+                - { rate: 'credit_2_to_6', brand_group: 'elo_hipercard', from_bp: 385, to_bp: 369 }
+                - { rate: 'credit_7_to_12', brand_group: 'visa_mastercard', from_bp: 415, to_bp: 399 }
+                - { rate: 'credit_7_to_12', brand_group: 'elo_hipercard', from_bp: 435, to_bp: 419 }
+                - { rate: 'pix', brand_group: null, from_bp: 100, to_bp: 90 }
+          - id: 'rt_alimentacao'
+            name: 'Alimentação'
+            is_default: false
+            merchant_count: 0
+            next_change_on: null
+            scheduled_count: 0
+            current:
+              id: 'rtv_alimentacao_20261110'
+              rate_table_id: 'rt_alimentacao'
+              rate_table_name: 'Alimentação'
+              effective_from: '2026-11-10'
+              effective_to: null
+              status: 'current'
+              rates:
+                debit: { visa_mastercard: 129, elo_hipercard: 149 }
+                credit_one_shot: { visa_mastercard: 269, elo_hipercard: 289 }
+                credit_2_to_6: { visa_mastercard: 360, elo_hipercard: 380 }
+                credit_7_to_12: { visa_mastercard: 410, elo_hipercard: 430 }
+                pix: 80
+                anticipation_monthly: 199
+              net_per_100:
+                debit: { visa_mastercard: 9871, elo_hipercard: 9851 }
+                credit_one_shot: { visa_mastercard: 9731, elo_hipercard: 9711 }
+                credit_2_to_6: { visa_mastercard: 9640, elo_hipercard: 9620 }
+                credit_7_to_12: { visa_mastercard: 9590, elo_hipercard: 9570 }
+                pix: 9920
+              changes: []
+        next_cursor: null
+    RateTableVarejo:
+      value:
+        id: 'rt_varejo'
+        name: 'Varejo parcelado'
+        is_default: false
+        merchant_count: 2
+        next_change_on: '2027-01-01'
+        scheduled_count: 2
+        current:
+          id: 'rtv_varejo_20261001'
+          rate_table_id: 'rt_varejo'
+          rate_table_name: 'Varejo parcelado'
+          effective_from: '2026-10-01'
+          effective_to: '2026-12-31'
+          status: 'current'
+          rates:
+            debit: { visa_mastercard: 139, elo_hipercard: 159 }
+            credit_one_shot: { visa_mastercard: 279, elo_hipercard: 299 }
+            credit_2_to_6: { visa_mastercard: 349, elo_hipercard: 369 }
+            credit_7_to_12: { visa_mastercard: 399, elo_hipercard: 419 }
+            pix: 90
+            anticipation_monthly: 199
+          net_per_100:
+            debit: { visa_mastercard: 9861, elo_hipercard: 9841 }
+            credit_one_shot: { visa_mastercard: 9721, elo_hipercard: 9701 }
+            credit_2_to_6: { visa_mastercard: 9651, elo_hipercard: 9631 }
+            credit_7_to_12: { visa_mastercard: 9601, elo_hipercard: 9581 }
+            pix: 9910
+          changes:
+            - { rate: 'debit', brand_group: 'visa_mastercard', from_bp: 149, to_bp: 139 }
+            - { rate: 'debit', brand_group: 'elo_hipercard', from_bp: 169, to_bp: 159 }
+            - { rate: 'credit_one_shot', brand_group: 'visa_mastercard', from_bp: 289, to_bp: 279 }
+            - { rate: 'credit_one_shot', brand_group: 'elo_hipercard', from_bp: 309, to_bp: 299 }
+            - { rate: 'credit_2_to_6', brand_group: 'visa_mastercard', from_bp: 365, to_bp: 349 }
+            - { rate: 'credit_2_to_6', brand_group: 'elo_hipercard', from_bp: 385, to_bp: 369 }
+            - { rate: 'credit_7_to_12', brand_group: 'visa_mastercard', from_bp: 415, to_bp: 399 }
+            - { rate: 'credit_7_to_12', brand_group: 'elo_hipercard', from_bp: 435, to_bp: 419 }
+            - { rate: 'pix', brand_group: null, from_bp: 100, to_bp: 90 }
+        archivable: false
+        scheduled:
+          - id: 'rtv_varejo_20270101'
+            rate_table_id: 'rt_varejo'
+            rate_table_name: 'Varejo parcelado'
+            effective_from: '2027-01-01'
+            effective_to: '2027-02-28'
+            status: 'scheduled'
+            rates:
+              debit: { visa_mastercard: 139, elo_hipercard: 159 }
+              credit_one_shot: { visa_mastercard: 279, elo_hipercard: 299 }
+              credit_2_to_6: { visa_mastercard: 339, elo_hipercard: 369 }
+              credit_7_to_12: { visa_mastercard: 389, elo_hipercard: 419 }
+              pix: 90
+              anticipation_monthly: 199
+            net_per_100:
+              debit: { visa_mastercard: 9861, elo_hipercard: 9841 }
+              credit_one_shot: { visa_mastercard: 9721, elo_hipercard: 9701 }
+              credit_2_to_6: { visa_mastercard: 9661, elo_hipercard: 9631 }
+              credit_7_to_12: { visa_mastercard: 9611, elo_hipercard: 9581 }
+              pix: 9910
+            changes:
+              - { rate: 'credit_2_to_6', brand_group: 'visa_mastercard', from_bp: 349, to_bp: 339 }
+              - { rate: 'credit_7_to_12', brand_group: 'visa_mastercard', from_bp: 399, to_bp: 389 }
+          - id: 'rtv_varejo_20270301'
+            rate_table_id: 'rt_varejo'
+            rate_table_name: 'Varejo parcelado'
+            effective_from: '2027-03-01'
+            effective_to: null
+            status: 'scheduled'
+            rates:
+              debit: { visa_mastercard: 139, elo_hipercard: 159 }
+              credit_one_shot: { visa_mastercard: 279, elo_hipercard: 299 }
+              credit_2_to_6: { visa_mastercard: 339, elo_hipercard: 369 }
+              credit_7_to_12: { visa_mastercard: 389, elo_hipercard: 419 }
+              pix: 80
+              anticipation_monthly: 199
+            net_per_100:
+              debit: { visa_mastercard: 9861, elo_hipercard: 9841 }
+              credit_one_shot: { visa_mastercard: 9721, elo_hipercard: 9701 }
+              credit_2_to_6: { visa_mastercard: 9661, elo_hipercard: 9631 }
+              credit_7_to_12: { visa_mastercard: 9611, elo_hipercard: 9581 }
+              pix: 9920
+            changes: [{ rate: 'pix', brand_group: null, from_bp: 90, to_bp: 80 }]
+        previous:
+          - id: 'rtv_varejo_20260401'
+            rate_table_id: 'rt_varejo'
+            rate_table_name: 'Varejo parcelado'
+            effective_from: '2026-04-01'
+            effective_to: '2026-09-30'
+            status: 'previous'
+            rates:
+              debit: { visa_mastercard: 149, elo_hipercard: 169 }
+              credit_one_shot: { visa_mastercard: 289, elo_hipercard: 309 }
+              credit_2_to_6: { visa_mastercard: 365, elo_hipercard: 385 }
+              credit_7_to_12: { visa_mastercard: 415, elo_hipercard: 435 }
+              pix: 100
+              anticipation_monthly: 199
+            net_per_100:
+              debit: { visa_mastercard: 9851, elo_hipercard: 9831 }
+              credit_one_shot: { visa_mastercard: 9711, elo_hipercard: 9691 }
+              credit_2_to_6: { visa_mastercard: 9635, elo_hipercard: 9615 }
+              credit_7_to_12: { visa_mastercard: 9585, elo_hipercard: 9565 }
+              pix: 9900
+            changes: []
+
+    AuditLog:
+      value:
+        data:
+          - { id: aud_0005, occurred_at: '2026-11-25T15:11:00-03:00', actor: { kind: user, id: usr_rafael, name: Rafael Souza }, type: rates, action: merchant_rate_table_changed, target: { kind: merchant, id: mer_05, name: Ótica Visão Clara }, summary: Trocou a tabela de taxas, before_text: Tabela Padrão, after_text: Tabela Varejo parcelado, before: { rate_table_id: rt_padrao }, after: { rate_table_id: rt_varejo } }
+          - { id: aud_0004, occurred_at: '2026-11-24T16:12:00-03:00', actor: { kind: user, id: usr_rafael, name: Rafael Souza }, type: merchant, action: merchant_approved, target: { kind: merchant, id: mer_04, name: Mercearia do Bairro }, summary: Aprovou o cadastro, before_text: Em análise, after_text: Ativo, before: { status: under_review }, after: { status: active, pending_checks: [] } }
+          - { id: aud_0003, occurred_at: '2026-11-10T11:05:00-03:00', actor: { kind: user, id: usr_rafael, name: Rafael Souza }, type: merchant, action: merchant_rejected, target: { kind: merchant, id: mer_08, name: Floricultura Jardim }, summary: Recusou o cadastro, before_text: Em análise, after_text: 'Recusado: CNPJ inativo na Receita', before: { status: under_review }, after: { status: rejected, reason: CNPJ inativo na Receita } }
+          - { id: aud_0002, occurred_at: '2026-09-01T00:00:00-03:00', actor: { kind: system, id: null, name: Sistema }, type: rates, action: rate_version_started, target: { kind: rate_table, id: rt_padrao, name: Padrão }, summary: Versão passou a valer, before_text: Versão de 01/03/2026, after_text: Versão de 01/09/2026, before: { version_id: rtv_padrao_20260301, effective_from: '2026-03-01' }, after: { version_id: rtv_padrao_20260901, effective_from: '2026-09-01' } }
+          - { id: aud_0001, occurred_at: '2026-08-18T10:40:00-03:00', actor: { kind: user, id: usr_marina, name: Marina Lopes }, type: rates, action: rate_version_scheduled, target: { kind: rate_table, id: rt_padrao, name: Padrão }, summary: Publicou nova versão, before_text: 'Crédito em 2 a 6 vezes, Visa e Mastercard: 3,90%', after_text: '3,70%, a partir de 01/09/2026', before: { credit_2_to_6: { visa_mastercard: 390 } }, after: { effective_from: '2026-09-01', credit_2_to_6: { visa_mastercard: 370 } } }
+        next_cursor: null
