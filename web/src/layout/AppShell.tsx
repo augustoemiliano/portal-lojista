@@ -1,11 +1,18 @@
 import { A, useLocation, useNavigate } from "@solidjs/router";
-import { createEffect, createSignal, For, on, type JSX } from "solid-js";
+import { createEffect, createSignal, For, on, onMount, Show, type JSX } from "solid-js";
+import { getMe, logout } from "../api/auth";
+import { ApiError } from "../api/client";
 import { Drawer } from "../components/Drawer";
 import { Icon } from "../components/Icon";
 import { LogoMark, PRODUCT_NAME } from "../components/Logo";
 import { Menu, type MenuItem } from "../components/Menu";
 import { showToast } from "../components/Toast";
+import { Skeleton } from "../components/Skeleton";
+import { me, setSession } from "../lib/session";
 import { MAIN_NAV, SUPPORT_NAV, type NavItem } from "./nav";
+
+/** Dev-only gallery works without a session. */
+const OPEN_PATHS = new Set(["/componentes"]);
 
 function NavLinks(props: { onNavigate?: () => void; withProductLabel?: boolean }) {
   const link = (item: NavItem) => (
@@ -30,6 +37,37 @@ export function AppShell(props: { children?: JSX.Element }) {
   const location = useLocation();
   const [drawerOpen, setDrawerOpen] = createSignal(false);
 
+  // The session lives in an HttpOnly cookie: ask the core who is signed in. Without a
+  // session the API client's 401 handler sends the user to /entrar.
+  const [checking, setChecking] = createSignal(!me() && !OPEN_PATHS.has(location.pathname));
+  onMount(async () => {
+    if (!checking()) return;
+    try {
+      setSession(await getMe());
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+    } finally {
+      setChecking(false);
+    }
+  });
+
+  const signOut = async () => {
+    try {
+      await logout();
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      if (err.status === 503) return; // the client already shows "fora do ar"
+      // 401: the session is already gone, so the user is signed out anyway.
+      if (err.status !== 401) {
+        showToast("Não foi possível sair agora. Tente de novo.");
+        return;
+      }
+    }
+    setSession(null);
+    navigate("/entrar", { replace: true });
+    showToast("Você saiu da conta.");
+  };
+
   // Close the drawer on any route change, including browser back and forward.
   createEffect(on(() => location.pathname, () => setDrawerOpen(false), { defer: true }));
 
@@ -39,15 +77,14 @@ export function AppShell(props: { children?: JSX.Element }) {
     {
       label: "Sair",
       icon: "logout",
-      onSelect: () => {
-        navigate("/entrar");
-        showToast("Você saiu da conta.");
-      },
+      onSelect: () => void signOut(),
     },
   ];
+  const accountLabel = () => (me() ? `Conta de ${me()?.user.name}` : "Minha conta");
   const menuHead = () => (
     <>
-      <b>Minha conta</b>Sem sessão nesta etapa
+      <b>{me()?.user.name ?? "Minha conta"}</b>
+      {me()?.user.email ?? ""}
     </>
   );
 
@@ -66,13 +103,13 @@ export function AppShell(props: { children?: JSX.Element }) {
             items={userItems}
             head={menuHead()}
             trigger={(t) => (
-              <button type="button" class="user" aria-label="Minha conta" {...t}>
+              <button type="button" class="user" aria-label={accountLabel()} {...t}>
                 <span class="avatar" aria-hidden="true">
                   <Icon name="user" />
                 </span>
                 <span class="two-line">
-                  <b>Minha conta</b>
-                  <span>Conta, taxas e sair</span>
+                  <b>{me()?.user.name ?? "Minha conta"}</b>
+                  <span>{me()?.merchant?.store_name ?? "Conta, taxas e sair"}</span>
                 </span>
               </button>
             )}
@@ -99,7 +136,7 @@ export function AppShell(props: { children?: JSX.Element }) {
               items={userItems}
               head={menuHead()}
               trigger={(t) => (
-                <button type="button" class="icon-btn" aria-label="Minha conta" {...t}>
+                <button type="button" class="icon-btn" aria-label={accountLabel()} {...t}>
                   <span class="avatar avatar-sm" aria-hidden="true">
                     <Icon name="user" />
                   </span>
@@ -110,7 +147,18 @@ export function AppShell(props: { children?: JSX.Element }) {
         </header>
 
         <main id="conteudo" class="page gutter page-in" tabindex="-1">
-          {props.children}
+          <Show
+            when={!checking()}
+            fallback={
+              <div aria-busy="true" aria-label="Carregando" style={{ display: "flex", "flex-direction": "column", gap: "12px" }}>
+                <Skeleton width="30%" height="28px" />
+                <Skeleton width="60%" />
+                <Skeleton height="160px" radius="var(--radius-lg)" />
+              </div>
+            }
+          >
+            {props.children}
+          </Show>
         </main>
       </div>
 

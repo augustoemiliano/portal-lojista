@@ -43,6 +43,13 @@ const PATHS = {
       <path d="M8 10V7a4 4 0 0 1 8 0v3" />
     </>
   ),
+  shield: () => <path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z" />,
+  alert: () => (
+    <>
+      <path d="M12 4l9 16H3z" />
+      <path d="M12 10v4M12 17h.01" />
+    </>
+  ),
   chart: () => <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />,
   chevron: () => <path d="M9 6l6 6-6 6" />,
   store: () => <path d="M4 9l1.5-5h13L20 9M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16M9 20v-6h6v6" />,

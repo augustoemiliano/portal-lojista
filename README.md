@@ -64,7 +64,26 @@ Para verificar tudo antes de um commit, na raiz:
 
 O script roda `cargo fmt --check`, `cargo clippy` e `cargo test` no core e, no portal, confere que nenhuma cor literal aparece fora de `web/src/styles/tokens.css`, roda o typecheck, os testes (Vitest) e o build, e garante que `/componentes` ficou fora do bundle.
 
-Nesta etapa as telas do lojista são rotas vazias, marcadas "em construção". O portal não calcula valores: só mostra o que o core devolver.
+As telas de acesso já falam com a API do contrato (`docs/api/openapi.yaml`): entrar, criar conta, cadastro em análise, recuperar senha, sessão expirada, fora do ar e página não encontrada. As telas do lojista ainda são rotas vazias, marcadas "em construção". O portal não calcula valores: só mostra o que o core devolver.
+
+#### API em desenvolvimento
+
+O core ainda não tem servidor HTTP. Por isso, `npm run dev` responde `/v1/*` com um mock que segue o contrato (`web/dev/mock-api.ts`): mesmos códigos, erros RFC 7807 com `errors[].field`, cookie de sessão `HttpOnly` e token CSRF. O mock só existe no servidor de desenvolvimento e nunca entra no build (o `verify.sh` confere).
+
+Contas fictícias do mock (exemplos do contrato):
+
+| E-mail | Senha | O que acontece |
+| --- | --- | --- |
+| `carla@ateliecarla.com.br` | `Portal2026` | Entra no portal |
+| `helena@trigobom.example` | `TrigoBom2026` | Cadastro em análise (403) |
+| `limite@…` | qualquer | Muitas tentativas (429) |
+| `fora@…` | qualquer | Fora do ar (503) |
+
+O link de recuperar senha, que iria por e-mail, aparece no terminal do `npm run dev`.
+
+Com o core rodando, aponte o portal para ele: `PORTAL_API_URL=http://localhost:8080 npm run dev`.
+
+A sessão fica só no cookie `__Host-session` (`HttpOnly`), definido pelo core; o portal guarda o token CSRF em memória e não usa `localStorage`.
 
 ### Core
 

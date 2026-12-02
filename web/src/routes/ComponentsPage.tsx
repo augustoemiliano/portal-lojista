@@ -128,7 +128,7 @@ export function ComponentsPage() {
           <Field label="Hover" class="forced-hover" placeholder="Campo em hover" />
           <Field label="Foco" class="forced-focus" placeholder="Campo em foco" />
           <Field label="Com erro" value="carla@" error="Digite um e-mail completo, como voce@sualoja.com.br." />
-          <Field label="Desabilitado" value="12.345.678/0001-90" disabled />
+          <Field label="Desabilitado" value="12.345.678/0001-95" disabled />
         </div>
       </Block>
 
