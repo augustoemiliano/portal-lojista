@@ -25,9 +25,6 @@ export function UnderConstruction(props: { title: string; lede: string }) {
 }
 
 export const LOJISTA_SCREENS = [
-  { path: "/inicio", title: "Início", lede: "Recebimentos da semana, vendas do dia e o que dá para antecipar." },
-  { path: "/agenda", title: "Agenda de recebíveis", lede: "Quanto entra na conta, por dia e por parcela." },
-  { path: "/vendas", title: "Vendas", lede: "Vendas por dia, com período, forma de pagamento e busca." },
   { path: "/antecipacao", title: "Antecipação", lede: "Escolha o que antecipar e veja o custo antes de confirmar." },
   { path: "/extrato", title: "Extrato", lede: "Cada lançamento da conta, com exportação." },
   { path: "/taxas", title: "Minhas taxas", lede: "A tabela vigente, a anterior e quanto você recebe por venda." },
