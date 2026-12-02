@@ -45,7 +45,7 @@ if grep -rq "ComponentsPage\|Cada componente em cada estado" dist; then
   echo "FAIL: /componentes leaked into the production build" >&2
   exit 1
 fi
-if grep -rq "mock-api\|TrigoBom2026\|Portal2026" dist; then
+if grep -rq "mock-api\|mock-portal\|__mock\|TrigoBom2026\|Portal2026" dist; then
   echo "FAIL: the dev API mock leaked into the production build" >&2
   exit 1
 fi
