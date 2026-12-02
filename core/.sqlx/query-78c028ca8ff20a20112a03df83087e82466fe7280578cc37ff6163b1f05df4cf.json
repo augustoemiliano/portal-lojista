@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO merchants (id, store_name, legal_name, cnpj, status, signed_up_on,\n                                monthly_card_volume, rate_table_id)\n         VALUES ($1, $2, $2, $3, 'under_review', $4, $5, $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Date",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "78c028ca8ff20a20112a03df83087e82466fe7280578cc37ff6163b1f05df4cf"
+}

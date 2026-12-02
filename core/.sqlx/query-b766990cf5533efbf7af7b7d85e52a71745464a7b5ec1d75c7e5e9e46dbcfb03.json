@@ -1,0 +1,17 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO users (id, role, merchant_id, name, email, password_hash, password_changed_at)\n         VALUES ('usr_carla', 'merchant', 'mer_03', 'Carla Mendes', $1, $2, '2026-09-02T10:15:00-03:00'),\n                ('usr_helena', 'merchant', 'mer_01', 'Helena Duarte', $3, $4, '2026-11-24T09:00:00-03:00')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "b766990cf5533efbf7af7b7d85e52a71745464a7b5ec1d75c7e5e9e46dbcfb03"
+}

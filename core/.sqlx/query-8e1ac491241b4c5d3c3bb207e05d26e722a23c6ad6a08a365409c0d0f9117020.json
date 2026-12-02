@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO anticipations (id, merchant_id, created_at, credited_on, installment_count,\n             face_value, cost, net, monthly_rate_bp, status)\n         VALUES ('ant_20261112_01', 'mer_03', '2026-11-12T10:20:00-03:00', '2026-11-12', 3, 124000, 987, 123013, 199, 'simulated'),\n                ('ant_20261028_01', 'mer_03', '2026-10-28T16:05:00-03:00', '2026-10-28', 5, 231550, 2304, 229246, 199, 'simulated')",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "8e1ac491241b4c5d3c3bb207e05d26e722a23c6ad6a08a365409c0d0f9117020"
+}

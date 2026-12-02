@@ -1,0 +1,15 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "UPDATE sessions SET last_seen_at = $2 WHERE id_hash = sha256(convert_to($1, 'UTF8'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "8d6f8d6c06c99cd1db811aac361a44091ee29f28942f6c5ce366b9aafb96b309"
+}

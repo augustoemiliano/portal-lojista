@@ -42,7 +42,8 @@ Todos os dados são fictícios. O custo da antecipação é uma conta fixa só p
 ## Próximos passos
 
 1. Testar o protótipo com teclado e leitor de tela.
-2. Desenvolver o portal em SolidJS, sobre um core em Rust que calcula parcelas e lançamentos. O portal só exibe o que o core projetou; ele não calcula valores.
+2. Ligar as telas do portal (SolidJS) à API do core. O portal só exibe o que o core projetou; ele não calcula valores.
+3. API do backoffice (tag `backoffice` do contrato).
 
 ## Desenvolvimento
 
@@ -62,18 +63,36 @@ Para verificar tudo antes de um commit, na raiz:
 ./scripts/verify.sh
 ```
 
-O script roda `cargo fmt --check`, `cargo clippy` e `cargo test` no core e, no portal, confere que nenhuma cor literal aparece fora de `web/src/styles/tokens.css`, roda o typecheck, os testes (Vitest) e o build, e garante que `/componentes` ficou fora do bundle.
+O script roda `cargo fmt --check`, `cargo clippy` (SQL checado pelo `.sqlx` commitado, sem banco) e os testes do core — com Docker, sobe o Postgres do `docker-compose.yml` e roda também os testes de integração; sem Docker, avisa `SKIP` e roda só os unitários — e, no portal, confere que nenhuma cor literal aparece fora de `web/src/styles/tokens.css`, roda o typecheck, os testes (Vitest) e o build, e garante que `/componentes` ficou fora do bundle.
 
 Nesta etapa as telas do lojista são rotas vazias, marcadas "em construção". O portal não calcula valores: só mostra o que o core devolver.
 
 ### Core
 
-O core fica em `core/` (workspace Cargo, Rust 2024). Nesta etapa só existe `core/domain`: as regras de cálculo puras (taxa, parcelas, agenda, antecipação e extrato), sem IO nem banco. Dinheiro em centavos (`i64`), taxas em pontos-base, sem ponto flutuante.
+O core fica em `core/` (workspace Cargo, Rust 2024). Dinheiro em centavos (`i64`), taxas em pontos-base, sem ponto flutuante.
+
+- `core/domain`: as regras de cálculo puras (taxa, parcelas, agenda, antecipação e extrato), sem IO nem banco.
+- `core/api`: a API HTTP do portal (Axum + sqlx + PostgreSQL), rotas da tag `portal` de `docs/api/openapi.yaml`. Carrega, guarda, autoriza e formata; toda conta vem do `domain`.
+
+Para rodar a API com os dados de exemplo do contrato (hoje = 25/11/2026). Precisa de Docker e do [sqlx-cli](https://crates.io/crates/sqlx-cli) (só para o `verify.sh`):
 
 ```sh
+docker compose up -d --wait db
+set -a; . ./env.example; set +a       # configuração de desenvolvimento, sem segredos
 cd core
-cargo test
+cargo run -p api --bin seed           # banco vazio -> dados de exemplo
+cargo run -p api                      # http://127.0.0.1:8080
 ```
+
+Login de exemplo: `carla@ateliecarla.com.br` / `Portal2026` (lojista ativo). `helena@trigobom.example` / `TrigoBom2026` está em análise e recebe `403 merchant-not-active`. Para zerar o banco: `docker compose down -v`.
+
+Segurança da API, em resumo:
+
+- Senhas com Argon2id. Sessão opaca de 256 bits no cookie `__Host-session` (`HttpOnly; Secure; SameSite=Lax`); o banco guarda só o SHA-256. Expira após 30 min parada ou 12 h (30 dias com "manter conectado").
+- CSRF por token sincronizador (`X-CSRF-Token`) nas rotas autenticadas; nas rotas públicas (login, cadastro, senha) o `Origin` precisa estar em `ALLOWED_ORIGINS`.
+- Limite de tentativas em memória (login: 5 falhas por e-mail + IP e 30 por IP em 15 min). Vale para uma instância; ao escalar, mover para o banco ou Redis.
+- Respostas iguais para e-mail existente ou não (login, recuperar senha, cadastro). Link de recuperação de uso único, 30 min, guardado como hash. Ainda não há envio de e-mail: com `DEV_MAIL_LOG=true` o link vai para o log (só em desenvolvimento).
+- Toda consulta do portal é filtrada pelo lojista da sessão; venda de outro lojista responde `404`.
 
 ## Origem de código e recursos de terceiros
 

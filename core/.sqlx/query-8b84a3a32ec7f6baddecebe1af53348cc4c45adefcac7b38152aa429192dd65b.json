@@ -1,0 +1,70 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n             count(*) FILTER (WHERE sale_date = $2) AS \"today_count!\",\n             coalesce(sum(gross) FILTER (WHERE sale_date = $2), 0)::bigint AS \"today_gross!\",\n             max(sold_at) FILTER (WHERE sale_date = $2) AS last_sale_at,\n             coalesce(sum(gross) FILTER (WHERE sale_date = $3), 0)::bigint AS \"yesterday_gross!\",\n             count(*) FILTER (WHERE sale_date BETWEEN $4 AND $2) AS \"month_count!\",\n             coalesce(sum(gross) FILTER (WHERE sale_date BETWEEN $4 AND $2), 0)::bigint AS \"month_gross!\",\n             coalesce(sum(gross) FILTER (WHERE sale_date BETWEEN $5 AND $6), 0)::bigint AS \"prev_gross!\"\n           FROM sales WHERE merchant_id = $1 AND sale_date BETWEEN $5 AND $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "today_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "today_gross!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "last_sale_at",
+        "type_info": "Timestamptz",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "yesterday_gross!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 4,
+        "name": "month_count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 5,
+        "name": "month_gross!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 6,
+        "name": "prev_gross!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date",
+        "Date",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null,
+      null,
+      null,
+      null,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "8b84a3a32ec7f6baddecebe1af53348cc4c45adefcac7b38152aa429192dd65b"
+}

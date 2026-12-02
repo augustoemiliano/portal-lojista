@@ -1,0 +1,22 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO installments (id, sale_id, merchant_id, number, installment_count,\n                     due_date, status, gross, fee, net)\n                 VALUES ($1, $2, 'mer_03', $3, $4, $5, $6, $7, $8, $9)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Int4",
+        "Int4",
+        "Date",
+        "Text",
+        "Int8",
+        "Int8",
+        "Int8"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "313eaf823783a072f197847fbc7e4ce631d238fece69b3fe562ee2a0ef0fad2c"
+}

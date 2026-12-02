@@ -1,0 +1,25 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sales (id, merchant_id, sold_at, sale_date, brand, payment_method, product,\n                 installment_count, gross, fee_bp, fee, net, rate_table_version_id)\n             VALUES ($1, 'mer_03', $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Date",
+        "Text",
+        "Text",
+        "Text",
+        "Int4",
+        "Int8",
+        "Int4",
+        "Int8",
+        "Int8",
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "fc775b34e6b92988addbe051e6369e0cb229ff59cd4f343a24c19d397da25541"
+}

@@ -1,0 +1,131 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, sold_at, brand, payment_method, installment_count, gross, fee_bp, fee, net\n           FROM sales\n           WHERE merchant_id = $1 AND sale_date BETWEEN $2 AND $3\n             AND ($4::text IS NULL OR payment_method = $4)\n             AND ($5::text IS NULL OR gross::text LIKE '%' || $5 || '%' OR net::text LIKE '%' || $5 || '%')\n             AND ($6::timestamptz IS NULL OR (sold_at, id) < ($6, $7::text))\n           ORDER BY sold_at DESC, id DESC\n           LIMIT $8",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sold_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "sold_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "brand",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "brand"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "payment_method",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "payment_method"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "installment_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "installment_count"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "gross",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "gross"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "fee_bp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "fee_bp"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "fee",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "fee"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "net",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "net"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date",
+        "Text",
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "fe006a9515d0b1b11412a74704669c52924d63d230d1a4eba3fe5702a3c36c3d"
+}
