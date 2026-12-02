@@ -177,6 +177,33 @@ fn due_date(sale_date: Date, method: PaymentMethod, number: u32) -> Result<Date>
         .ok_or(DomainError::Overflow)
 }
 
+/// Contract `SaleDetail.status`, from the statuses of the sale's installments.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum SaleStatus {
+    /// Nothing paid or anticipated yet.
+    Expected,
+    /// Some installments paid or anticipated, some still expected.
+    PartiallyReceived,
+    /// Every installment paid on its due date.
+    Received,
+    /// Nothing left expected and at least one installment was anticipated.
+    Anticipated,
+}
+
+pub fn sale_status(installments: &[InstallmentStatus]) -> SaleStatus {
+    let any = |s| installments.contains(&s);
+    match (
+        any(InstallmentStatus::Expected),
+        any(InstallmentStatus::Received),
+        any(InstallmentStatus::Anticipated),
+    ) {
+        (true, false, false) | (false, false, false) => SaleStatus::Expected,
+        (true, _, _) => SaleStatus::PartiallyReceived,
+        (false, _, true) => SaleStatus::Anticipated,
+        (false, true, false) => SaleStatus::Received,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -213,5 +240,16 @@ mod tests {
                 to: InstallmentStatus::Received,
             })
         );
+    }
+
+    #[test]
+    fn sale_status_follows_its_installments() {
+        use InstallmentStatus::{Anticipated as A, Expected as E, Received as R};
+        assert_eq!(sale_status(&[E, E]), SaleStatus::Expected);
+        assert_eq!(sale_status(&[R, E]), SaleStatus::PartiallyReceived);
+        assert_eq!(sale_status(&[A, E]), SaleStatus::PartiallyReceived);
+        assert_eq!(sale_status(&[R, R]), SaleStatus::Received);
+        assert_eq!(sale_status(&[R, A]), SaleStatus::Anticipated);
+        assert_eq!(sale_status(&[A]), SaleStatus::Anticipated);
     }
 }

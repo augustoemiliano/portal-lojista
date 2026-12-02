@@ -14,6 +14,7 @@ mod money;
 pub mod rates;
 pub mod sale;
 pub mod schedule;
+pub mod summary;
 
 pub use error::{DomainError, Result};
 pub use money::{Bp, Cents};
