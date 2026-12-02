@@ -14,7 +14,7 @@ svg.ico, .ico { width: 18px; height: 18px; }
 svg[aria-hidden="true"]:not(.logo-svg) { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
 :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; border-radius: var(--radius-sm); }
 /* Skip-link target: receives focus programmatically, no ring around the whole page. */
-main[tabindex="-1"]:focus { outline: none; }
+main[tabindex="-1"]:focus, h1[tabindex="-1"]:focus { outline: none; }
 
 .num { font-family: var(--font-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
 .muted { color: var(--muted-foreground); }
