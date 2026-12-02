@@ -184,7 +184,8 @@ async fn sales_rates_and_account_match_the_contract(db: PgPool) {
         .iter()
         .map(|i| i["due_date"].as_str().unwrap())
         .collect();
-    assert_eq!(dues, ["2026-12-25", "2027-01-24", "2027-02-23"]);
+    // Installment 2 falls on Sunday 2027-01-24 and moves to Monday.
+    assert_eq!(dues, ["2026-12-25", "2027-01-25", "2027-02-23"]);
 
     let old = c.get("/v1/sales/sal_20260530_553200").await.json();
     assert_eq!(old["fee_bp"], 440);

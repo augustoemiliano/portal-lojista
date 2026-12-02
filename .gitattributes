@@ -1,0 +1,2 @@
+# sqlx checksums the migration files: keep them byte-identical on every OS.
+core/api/migrations/*.sql text eol=lf

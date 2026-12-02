@@ -69,7 +69,7 @@ As telas de acesso já falam com a API do contrato (`docs/api/openapi.yaml`): en
 
 #### API em desenvolvimento
 
-O core ainda não tem servidor HTTP. Por isso, `npm run dev` responde `/v1/*` com um mock que segue o contrato (`web/dev/mock-api.ts`): mesmos códigos, erros RFC 7807 com `errors[].field`, cookie de sessão `HttpOnly` e token CSRF. O mock só existe no servidor de desenvolvimento e nunca entra no build (o `verify.sh` confere).
+As telas ainda não estão ligadas à API do core (`core/api`, abaixo). Por isso, `npm run dev` responde `/v1/*` com um mock que segue o contrato (`web/dev/mock-api.ts`): mesmos códigos, erros RFC 7807 com `errors[].field`, cookie de sessão `HttpOnly` e token CSRF. O mock só existe no servidor de desenvolvimento e nunca entra no build (o `verify.sh` confere).
 
 Contas fictícias do mock (exemplos do contrato):
 
