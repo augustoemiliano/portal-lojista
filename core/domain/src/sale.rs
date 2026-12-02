@@ -4,7 +4,7 @@ use std::fmt;
 
 use time::{Date, Duration};
 
-use crate::calendar::next_business_day;
+use crate::calendar::{business_day_on_or_after, next_business_day};
 use crate::rates::{Brand, PaymentMethod, Pricing, Product, RateTable};
 use crate::{Bp, Cents, DomainError, Result};
 
@@ -162,18 +162,25 @@ fn split(total: Cents, count: u32) -> Result<Vec<Cents>> {
     Ok(parts)
 }
 
-/// Pix lands on the sale date, debit on the next business day, credit every 30 calendar
-/// days per installment.
+/// Pix lands on the sale date, debit on the next business day. Credit installment `n` is
+/// based on `sale_date + 30 × n` calendar days and lands on that day, or on the next
+/// business day when it is not one. Each base counts from the sale date, never from an
+/// earlier installment's shifted date.
 fn due_date(sale_date: Date, method: PaymentMethod, number: u32) -> Result<Date> {
-    let credit_days = match method {
-        PaymentMethod::Pix => return Ok(sale_date),
-        PaymentMethod::Debit => return next_business_day(sale_date),
-        PaymentMethod::Credit => CREDIT_INTERVAL_DAYS
-            .checked_mul(i64::from(number))
-            .ok_or(DomainError::Overflow)?,
-    };
+    match method {
+        PaymentMethod::Pix => Ok(sale_date),
+        PaymentMethod::Debit => next_business_day(sale_date),
+        PaymentMethod::Credit => business_day_on_or_after(credit_base_date(sale_date, number)?),
+    }
+}
+
+/// `sale_date + 30 × number` calendar days, before any business-day shift.
+pub fn credit_base_date(sale_date: Date, number: u32) -> Result<Date> {
+    let days = CREDIT_INTERVAL_DAYS
+        .checked_mul(i64::from(number))
+        .ok_or(DomainError::Overflow)?;
     sale_date
-        .checked_add(Duration::days(credit_days))
+        .checked_add(Duration::days(days))
         .ok_or(DomainError::Overflow)
 }
 

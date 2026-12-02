@@ -12,13 +12,18 @@ pub fn is_business_day(date: Date) -> bool {
     !matches!(date.weekday(), Weekday::Saturday | Weekday::Sunday)
 }
 
-/// The first business day strictly after `date` (a Friday gives the next Monday).
-pub fn next_business_day(date: Date) -> Result<Date> {
-    let mut day = date.next_day().ok_or(DomainError::Overflow)?;
+/// `date` itself when it is a business day, otherwise the next one.
+pub fn business_day_on_or_after(date: Date) -> Result<Date> {
+    let mut day = date;
     while !is_business_day(day) {
         day = day.next_day().ok_or(DomainError::Overflow)?;
     }
     Ok(day)
+}
+
+/// The first business day strictly after `date` (a Friday gives the next Monday).
+pub fn next_business_day(date: Date) -> Result<Date> {
+    business_day_on_or_after(date.next_day().ok_or(DomainError::Overflow)?)
 }
 
 #[cfg(test)]
@@ -39,6 +44,13 @@ mod tests {
         assert_eq!(next_business_day(nov(21)), Ok(nov(23))); // Sat -> Mon
         assert_eq!(next_business_day(nov(22)), Ok(nov(23))); // Sun -> Mon
         assert_eq!(next_business_day(nov(23)), Ok(nov(24))); // Mon -> Tue
+    }
+
+    #[test]
+    fn on_or_after_keeps_business_days() {
+        assert_eq!(business_day_on_or_after(nov(20)), Ok(nov(20))); // Fri stays
+        assert_eq!(business_day_on_or_after(nov(21)), Ok(nov(23))); // Sat -> Mon
+        assert_eq!(business_day_on_or_after(nov(22)), Ok(nov(23))); // Sun -> Mon
     }
 
     #[test]
