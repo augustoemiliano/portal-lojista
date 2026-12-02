@@ -7,7 +7,7 @@ import { bp, dateDM, money as brl, rangeLabel, saoPauloDay, timeHM, weekdayName 
 import { setSession } from "../lib/session";
 import { json, ME, problem } from "../test/fetch";
 import { Home } from "./Home";
-import { fridayOf, Receivables } from "./Receivables";
+import { Receivables } from "./Receivables";
 import { SaleDetail } from "./SaleDetail";
 import { Sales } from "./Sales";
 
@@ -44,7 +44,9 @@ const WEEK: ReceivablesWeek = {
   to: "2026-11-27",
   total_net: 112023 + 230792,
   previous_from: null,
+  previous_to: null,
   next_from: "2026-11-30",
+  next_to: "2026-12-04",
   days: [
     {
       date: "2026-11-23",
@@ -91,6 +93,8 @@ const HOME: HomeSummary = {
 };
 
 const SALES: SalePage = {
+  today: "2026-11-25",
+  period: { from: "2026-11-25", to: "2026-11-25" },
   summary: { count: 2, gross: 50990, net: 49346 },
   days: [{ date: "2026-11-25", count: 2, gross: 50990, net: 49346 }],
   data: [
@@ -103,6 +107,8 @@ const SALES: SalePage = {
 const SALE: Sale = {
   id: "sal_20260530_553200",
   sold_at: "2026-05-30T15:00:00-03:00",
+  sale_date: "2026-05-30",
+  is_today: false,
   brand: "mastercard",
   payment_method: "credit",
   installment_count: 2,
@@ -141,10 +147,6 @@ describe("format", () => {
     expect(rangeLabel("2026-11-30", "2026-12-04")).toBe("30 de novembro a 4 de dezembro");
     expect(timeHM("2026-11-25T14:32:00-03:00")).toBe("14:32");
     expect(saoPauloDay("2026-11-26T01:30:00Z")).toBe("2026-11-25");
-  });
-
-  it("builds the receivables query window from the Monday", () => {
-    expect(fridayOf("2026-11-30")).toBe("2026-12-04");
   });
 });
 
@@ -188,14 +190,16 @@ describe("Receivables", () => {
     expect(screen.getByText(money(41216))).toBeTruthy();
   });
 
-  it("asks the core for the chosen status and the next week", async () => {
-    const calls = api({ "/v1/home": () => json(200, HOME), "/v1/receivables": () => json(200, WEEK) });
+  it("starts on the current week without dates, then uses the windows the core gives", async () => {
+    const calls = api({ "/v1/receivables": () => json(200, WEEK) });
     mount(Receivables, "/agenda");
     await screen.findByRole("button", { name: /Segunda.*23\/11/ });
+    expect(calls[0]).toBe("/v1/receivables");
     fireEvent.click(screen.getByRole("radio", { name: "Previsto" }));
-    await waitFor(() => expect(calls).toContain("/v1/receivables?from=2026-11-23&to=2026-11-27&status=expected"));
+    await waitFor(() => expect(calls).toContain("/v1/receivables?status=expected"));
     expect((screen.getByRole("button", { name: /Semana anterior/ }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /Próxima semana/ }));
+    // next_from / next_to straight from the response: the portal does no date math.
     await waitFor(() => expect(calls.some((c) => c.startsWith("/v1/receivables?from=2026-11-30&to=2026-12-04"))).toBe(true));
   });
 
@@ -225,17 +229,27 @@ describe("Sales", () => {
     await waitFor(() => expect(calls.some((c) => c.includes("amount=42000"))).toBe(true), { timeout: 2000 });
   });
 
-  it("groups other periods by day, closed until opened", async () => {
-    api({ "/v1/sales": () => json(200, SALES) });
+  it("names the month tab and the month summary from the core's dates", async () => {
+    api({ "/v1/sales": (u) => json(200, u.searchParams.get("period") === "this_month" ? { ...SALES, period: { from: "2026-11-01", to: "2026-11-25" } } : SALES) });
+    mount(Sales, "/vendas");
+    await screen.findByText("Visa · Crédito em 3x");
+    fireEvent.click(screen.getByRole("radio", { name: "Novembro" }));
+    expect(await screen.findByText(/^Novembro, até hoje · 2 vendas/)).toBeTruthy();
+  });
+
+  it("groups other periods by day, closed until opened, and loads only the opened day", async () => {
+    const calls = api({ "/v1/sales": () => json(200, SALES) });
     mount(Sales, "/vendas");
     await screen.findByText("Visa · Crédito em 3x");
     fireEvent.click(screen.getByRole("radio", { name: "7 dias" }));
-    const day = await screen.findByRole("button", { name: /Quarta.*25\/11/ });
+    // The day that is today (per the core) is called "Hoje".
+    const day = await screen.findByRole("button", { name: /Hoje.*25\/11/ });
     // The summary line follows the chosen period.
     expect(await screen.findByText(/^Últimos 7 dias · 2 vendas/)).toBeTruthy();
     expect(day.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(day);
-    expect(within(document.getElementById("vdp-2026-11-25")!).getByText("Pix")).toBeTruthy();
+    await waitFor(() => expect(calls).toContain("/v1/sales?from=2026-11-25&to=2026-11-25&limit=50"));
+    expect(await within(document.getElementById("vdp-2026-11-25")!).findByText("Pix")).toBeTruthy();
   });
 });
 
@@ -244,6 +258,9 @@ describe("SaleDetail", () => {
     api({ "/v1/sales/*": () => json(200, SALE) });
     mount(SaleDetail, "/vendas/sal_20260530_553200", "/vendas/:id");
     expect(await screen.findByText(money(92200))).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Venda de 30/05, 15:00");
+    expect(screen.getByText("Aprovada")).toBeTruthy();
+    expect(screen.getByText("Parte recebida")).toBeTruthy();
     expect(screen.getByText(money(4057))).toBeTruthy();
     expect(screen.getByText("4,40% do valor bruto")).toBeTruthy();
     expect(screen.getByText(/Tabela Padrão, de 01\/03\/2026 a 31\/08\/2026: 4,40%/)).toBeTruthy();
@@ -252,6 +269,12 @@ describe("SaleDetail", () => {
     expect(screen.getByText("29/07/26")).toBeTruthy();
     expect(screen.getByText(money(44072))).toBeTruthy();
     expect(screen.getByText("A divisão não é exata: a diferença de centavos fica na 1ª parcela.")).toBeTruthy();
+  });
+
+  it("says 'Venda de hoje' when the core flags is_today", async () => {
+    api({ "/v1/sales/*": () => json(200, { ...SALE, sold_at: "2026-11-25T14:32:00-03:00", sale_date: "2026-11-25", is_today: true }) });
+    mount(SaleDetail, "/vendas/sal_x", "/vendas/:id");
+    expect((await screen.findByRole("heading", { level: 1 })).textContent).toBe("Venda de hoje, 14:32");
   });
 
   it("says when the sale does not exist", async () => {

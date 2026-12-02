@@ -177,3 +177,4 @@
   .summary { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
   .wk { grid-column: auto; }
 }
+.badges { display: inline-flex; flex-wrap: wrap; gap: 6px; }

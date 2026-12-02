@@ -1,22 +1,24 @@
 import { useNavigate } from "@solidjs/router";
-import { createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, Show, Switch } from "solid-js";
-import { listSales, type PaymentMethod, type SalePage, type SalesPeriod, type SaleSummary } from "../api/portal";
+import { createEffect, createResource, createSignal, For, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js";
+import { ApiError } from "../api/client";
+import { listSales, type PaymentMethod, type SalePage, type SalesPeriod, type SalesQuery, type SaleSummary } from "../api/portal";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
 import { Field } from "../components/Field";
 import { DayRow, PayCell, RetryState } from "../components/PortalBits";
 import { SegmentedControl } from "../components/SegmentedControl";
 import { Skeleton } from "../components/Skeleton";
-import { bp, dateDM, money, monthName, plural, saleLabel, saoPauloDay, timeHM, weekdayName } from "../lib/format";
+import { bp, dateDM, money, monthName, plural, saleLabel, timeHM, weekdayName } from "../lib/format";
 import { onlyDigits } from "../lib/forms";
 import { usePageTitle } from "../lib/title";
 import { readable } from "../lib/resource";
 
 type MethodFilter = "all" | PaymentMethod;
-const PERIODS: { value: SalesPeriod; label: string }[] = [
+const periodOptions = (today: string | undefined): { value: SalesPeriod; label: string }[] => [
   { value: "today", label: "Hoje" },
   { value: "last_7_days", label: "7 dias" },
-  { value: "this_month", label: "Este mês" },
+  // The month's name comes from the core's `today` (shown once the first page arrives).
+  { value: "this_month", label: today ? monthName(today) : "Mês" },
 ];
 const METHODS: { value: MethodFilter; label: string }[] = [
   { value: "all", label: "Todas" },
@@ -24,25 +26,75 @@ const METHODS: { value: MethodFilter; label: string }[] = [
   { value: "debit", label: "Débito" },
   { value: "pix", label: "Pix" },
 ];
-const PAGE = 100;
-const MAX_PAGES = 20;
+const PAGE = 50;
 const DAYS_STEP = 7;
 
-/**
- * Loads every page of the period. Contract gap: /v1/sales has no date filter, so a day's
- * sales can only be shown once the pages that hold them are loaded.
- */
-async function loadAll(period: SalesPeriod, method: MethodFilter, amount: string): Promise<SalePage> {
-  const q = { period, payment_method: method === "all" ? undefined : method, amount: amount || undefined, limit: PAGE };
-  const first = await listSales(q);
-  const data = [...first.data];
-  let cursor = first.next_cursor;
-  for (let i = 1; cursor && i < MAX_PAGES; i++) {
-    const next = await listSales({ ...q, cursor });
-    data.push(...next.data);
-    cursor = next.next_cursor;
-  }
-  return { ...first, data, next_cursor: cursor };
+type RowsProps = {
+  query: SalesQuery;
+  /** First page already loaded by the caller (the "today" list); otherwise it is fetched here. */
+  initial?: SalePage;
+  caption: string;
+  table: (rows: SaleSummary[], caption: string) => JSX.Element;
+};
+
+/** Sales of one query (a day, or today), a page at a time with "Mostrar mais vendas". */
+function SalesRows(props: RowsProps) {
+  const [first, { refetch }] = createResource(
+    // A text key: the query object is rebuilt on every read, the key only when it really changes.
+    () => (props.initial ? null : JSON.stringify(props.query)),
+    (key) => listSales({ ...(JSON.parse(key) as SalesQuery), limit: PAGE }),
+  );
+  const firstPage = readable(first);
+  const [more, setMore] = createSignal<SaleSummary[]>([]);
+  const [cursor, setCursor] = createSignal<string | null | undefined>(undefined);
+  const [busy, setBusy] = createSignal(false);
+  const [moreError, setMoreError] = createSignal<unknown>(null);
+  const base = () => props.initial ?? firstPage();
+  const nextCursor = () => (cursor() === undefined ? base()?.next_cursor ?? null : cursor());
+  const loadMore = async () => {
+    const c = nextCursor();
+    if (!c) return;
+    setBusy(true);
+    setMoreError(null);
+    try {
+      const page = await listSales({ ...props.query, cursor: c, limit: PAGE });
+      setMore([...more(), ...page.data]);
+      setCursor(page.next_cursor);
+    } catch (err) {
+      if (!(err instanceof ApiError)) throw err;
+      setMoreError(err);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Switch>
+      <Match when={firstPage.error}>
+        <RetryState error={firstPage.error} onRetry={() => void refetch()} what="as vendas do dia" />
+      </Match>
+      <Match when={!base()}>
+        <div class="block-body" style={{ "padding-top": "16px", display: "grid", gap: "10px" }} aria-busy="true" aria-label="Carregando as vendas do dia">
+          <Skeleton height="16px" />
+          <Skeleton height="16px" />
+        </div>
+      </Match>
+      <Match when={base()}>
+        {(p) => (
+          <>
+            {props.table([...p().data, ...more()], props.caption)}
+            <Show when={moreError()}>
+              <RetryState error={moreError()} onRetry={() => void loadMore()} what="mais vendas" />
+            </Show>
+            <Show when={nextCursor() && !moreError()}>
+              <button type="button" class="more" disabled={busy()} onClick={() => void loadMore()}>
+                {busy() ? "Carregando…" : "Mostrar mais vendas"}
+              </button>
+            </Show>
+          </>
+        )}
+      </Match>
+    </Switch>
+  );
 }
 
 export function Sales() {
@@ -64,9 +116,10 @@ export function Sales() {
   };
   onCleanup(() => clearTimeout(timer));
 
+  const filters = () => ({ payment_method: method() === "all" ? undefined : (method() as PaymentMethod), amount: amount() || undefined });
   const [pageR, { refetch }] = createResource(
-    () => ({ period: period(), method: method(), amount: amount() }),
-    (q) => loadAll(q.period, q.method, q.amount),
+    () => ({ period: period(), ...filters() }),
+    (q) => listSales({ ...q, limit: PAGE }),
   );
   const page = readable(pageR);
   createEffect(
@@ -76,21 +129,14 @@ export function Sales() {
     }, { defer: true }),
   );
 
-  const byDay = createMemo(() => {
-    const map = new Map<string, SaleSummary[]>();
-    for (const s of page()?.data ?? []) {
-      const d = saoPauloDay(s.sold_at);
-      map.set(d, [...(map.get(d) ?? []), s]);
-    }
-    return map;
+  // Remembered across reloads of the list, so the month tab keeps its name while loading.
+  const [today, setToday] = createSignal<string | undefined>(undefined);
+  createEffect(() => {
+    const t = page()?.today;
+    if (t) setToday(t);
   });
-  const periodLabel = () => {
-    const p = period();
-    if (p === "today") return "Hoje";
-    if (p === "last_7_days") return "Últimos 7 dias";
-    const first = page()?.days[0]?.date;
-    return first ? `${monthName(first)}, até hoje` : "Este mês";
-  };
+  const periodLabel = (p: SalePage) =>
+    period() === "today" ? "Hoje" : period() === "last_7_days" ? "Últimos 7 dias" : `${monthName(p.period.from)}, até hoje`;
   const filtered = () => method() !== "all" || amount() !== "";
   const emptyTitle = () =>
     filtered()
@@ -163,9 +209,9 @@ export function Sales() {
         <div>
           <h1>Vendas</h1>
           <p>
-            <Show when={page()} fallback={page.loading ? <Skeleton width="320px" /> : null}>
+            <Show when={!page.loading && page()} fallback={page.loading ? <Skeleton width="320px" /> : null}>
               {(p) => (
-                <>{`${periodLabel()} · ${plural(p().summary.count, "venda", "vendas")} · ${money(p().summary.gross)} brutos · ${money(p().summary.net)} líquidos`}</>
+                <>{`${periodLabel(p())} · ${plural(p().summary.count, "venda", "vendas")} · ${money(p().summary.gross)} brutos · ${money(p().summary.net)} líquidos`}</>
               )}
             </Show>
           </p>
@@ -173,7 +219,7 @@ export function Sales() {
       </div>
 
       <div class="filters">
-        <SegmentedControl<SalesPeriod> label="Período" value={period()} onChange={setPeriod} options={PERIODS} />
+        <SegmentedControl<SalesPeriod> label="Período" value={period()} onChange={setPeriod} options={periodOptions(today())} />
         <SegmentedControl<MethodFilter> label="Forma de pagamento" value={method()} onChange={setMethod} options={METHODS} />
         <Field
           label="Buscar por valor"
@@ -192,7 +238,8 @@ export function Sales() {
           <Match when={page.error}>
             <RetryState error={page.error} onRetry={() => void refetch()} what="as vendas" />
           </Match>
-          <Match when={page.loading && !page()}>
+          {/* Any reload (first load or a new filter) shows the skeleton, never the previous list under the new label. */}
+          <Match when={page.loading}>
             <div class="block-body" style={{ "padding-top": "20px", display: "grid", gap: "12px" }} aria-label="Carregando as vendas">
               <For each={[1, 2, 3, 4, 5]}>{() => <Skeleton height="18px" />}</For>
             </div>
@@ -217,7 +264,11 @@ export function Sales() {
                 : {})}
             />
           </Match>
-          <Match when={period() === "today" && page()}>{table(page()?.data ?? [], "Vendas de hoje")}</Match>
+          <Match when={period() === "today" && page()}>
+            {(p) => (
+              <SalesRows query={{ period: "today", ...filters() }} initial={p()} caption="Vendas de hoje" table={table} />
+            )}
+          </Match>
           <Match when={page()}>
             {(p) => (
               <div class="day-list">
@@ -232,13 +283,15 @@ export function Sales() {
                           class="day-row-sales"
                           open={isOpen()}
                           onToggle={() => toggle(d.date)}
-                          name={weekdayName(d.date)}
+                          name={d.date === p().today ? "Hoje" : weekdayName(d.date)}
                           date={dateDM(d.date)}
                           count={plural(d.count, "venda", "vendas")}
                           total={money(d.gross)}
                         />
                         <div class="day-panel" id={`vdp-${d.date}`} hidden={!isOpen()}>
-                          <Show when={isOpen()}>{table(byDay().get(d.date) ?? [], `Vendas de ${dateDM(d.date)}`)}</Show>
+                          <Show when={isOpen()}>
+                            <SalesRows query={{ from: d.date, to: d.date, ...filters() }} caption={`Vendas de ${dateDM(d.date)}`} table={table} />
+                          </Show>
                         </div>
                       </>
                     );

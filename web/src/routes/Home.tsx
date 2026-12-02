@@ -72,7 +72,7 @@ export function Home() {
 
   const [daysR, daysCtl] = createResource(
     () => week() && { from: week()!.from, to: week()!.to },
-    (w) => listReceivables(w.from, w.to),
+    (w) => listReceivables({ from: w.from, to: w.to }),
   );
   const days = readable(daysR);
   const [salesR, salesCtl] = createResource(() => listSales({ period: "today", limit: 5 }));

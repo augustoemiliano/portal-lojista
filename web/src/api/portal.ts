@@ -60,7 +60,9 @@ export type ReceivablesWeek = {
   to: string;
   total_net: number;
   previous_from: string | null;
+  previous_to: string | null;
   next_from: string | null;
+  next_to: string | null;
   days: { date: string; status: DayStatus; total_net: number; installments: Installment[]; anticipations: AnticipationCredit[] }[];
 };
 
@@ -85,6 +87,10 @@ export type RateVersionRef = {
 };
 
 export type SaleDetail = SaleSummary & {
+  /** São Paulo day of `sold_at`. */
+  sale_date: string;
+  is_today: boolean;
+  /** Status of the receivables, not of the payment: every sale listed is approved. */
   status: "expected" | "partially_received" | "received" | "anticipated";
   product: "debit" | "credit_one_shot" | "credit_2_to_6" | "credit_7_to_12" | "pix";
   settlement: "instant" | "next_business_day" | "in_30_days" | "installment_every_30_days";
@@ -106,6 +112,10 @@ export type SaleDetail = SaleSummary & {
 };
 
 export type SalePage = {
+  /** Today in São Paulo. */
+  today: string;
+  /** The resolved period (from `from`/`to` or the `period` shortcut). */
+  period: { from: string; to: string };
   summary: { count: number; gross: number; net: number };
   days: { date: string; count: number; gross: number; net: number }[];
   data: SaleSummary[];
@@ -113,7 +123,16 @@ export type SalePage = {
 };
 
 export type SalesPeriod = "today" | "last_7_days" | "this_month";
-export type SalesQuery = { period: SalesPeriod; payment_method?: PaymentMethod | undefined; amount?: string | undefined; cursor?: string | undefined; limit?: number };
+/** `from`/`to` go together and win over `period`. */
+export type SalesQuery = {
+  period?: SalesPeriod;
+  from?: string;
+  to?: string;
+  payment_method?: PaymentMethod | undefined;
+  amount?: string | undefined;
+  cursor?: string | undefined;
+  limit?: number;
+};
 
 const qs = (params: Record<string, string | number | undefined | null>) => {
   const p = new URLSearchParams();
@@ -124,11 +143,12 @@ const qs = (params: Record<string, string | number | undefined | null>) => {
 
 export const getHome = () => request<HomeSummary>("GET", "/v1/home", { authenticated: true });
 
-export const listReceivables = (from: string, to: string, status?: InstallmentStatus) =>
-  request<ReceivablesWeek>("GET", `/v1/receivables${qs({ from, to, status })}`, { authenticated: true });
+/** Without a window the core answers the current week (Monday to Friday, São Paulo). */
+export const listReceivables = (window: { from: string; to: string } | null, status?: InstallmentStatus) =>
+  request<ReceivablesWeek>("GET", `/v1/receivables${qs({ from: window?.from, to: window?.to, status })}`, { authenticated: true });
 
 export const listSales = (q: SalesQuery) =>
-  request<SalePage>("GET", `/v1/sales${qs({ period: q.period, payment_method: q.payment_method, amount: q.amount, cursor: q.cursor, limit: q.limit })}`, {
+  request<SalePage>("GET", `/v1/sales${qs({ period: q.from ? undefined : q.period, from: q.from, to: q.to, payment_method: q.payment_method, amount: q.amount, cursor: q.cursor, limit: q.limit })}`, {
     authenticated: true,
   });
 

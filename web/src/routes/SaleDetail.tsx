@@ -17,7 +17,6 @@ import {
   installmentLabel,
   methodLabel,
   money,
-  saoPauloDay,
   timeHM,
 } from "../lib/format";
 import { usePageTitle } from "../lib/title";
@@ -32,6 +31,9 @@ const SALE_STATUS: Record<Sale["status"], { label: string; tone: BadgeTone }> = 
   received: { label: "Recebida", tone: "ok" },
   anticipated: { label: "Antecipada", tone: "muted" },
 };
+
+/** "Venda de hoje" or "Venda de 30/05", from the core's is_today and sale_date. */
+const saleTitle = (s: Sale) => (s.is_today ? "Venda de hoje" : `Venda de ${dateDM(s.sale_date)}`);
 
 const kind = (s: Sale) => (s.payment_method === "pix" ? "Pix" : `${BRAND_NAME[s.brand]} ${methodLabel(s.payment_method, s.installment_count).toLowerCase()}`);
 
@@ -55,7 +57,7 @@ export function SaleDetail() {
   usePageTitle("Venda");
   createEffect(() => {
     const s = sale();
-    if (s) document.title = `Venda de ${dateDM(saoPauloDay(s.sold_at))} · Portal do Lojista`;
+    if (s) document.title = `${saleTitle(s)} · Portal do Lojista`;
   });
   let heading: HTMLHeadingElement | undefined;
   createEffect(() => {
@@ -122,12 +124,16 @@ export function SaleDetail() {
                 <div style={{ "min-width": "0" }}>
                   <p class="muted from">{BACK[back()]}</p>
                   <h1 ref={heading} tabindex="-1">
-                    {`Venda de ${dateDM(saoPauloDay(s().sold_at))}, ${timeHM(s().sold_at)}`}
+                    {`${saleTitle(s())}, ${timeHM(s().sold_at)}`}
                   </h1>
-                  <p>{`${kind(s())} · ${dateDMY(saoPauloDay(s().sold_at))}, ${timeHM(s().sold_at)}`}</p>
+                  <p>{`${kind(s())} · ${dateDMY(s().sale_date)}, ${timeHM(s().sold_at)}`}</p>
                 </div>
               </div>
-              <Badge tone={SALE_STATUS[s().status].tone}>{SALE_STATUS[s().status].label}</Badge>
+              {/* Every sale the API lists is approved; the second badge is the receivables status. */}
+              <span class="badges">
+                <Badge tone="ok">Aprovada</Badge>
+                <Badge tone={SALE_STATUS[s().status].tone}>{SALE_STATUS[s().status].label}</Badge>
+              </span>
             </div>
 
             <section class="block trio" aria-label="Valores da venda">

@@ -1,6 +1,6 @@
 import { A, useNavigate, useSearchParams } from "@solidjs/router";
 import { createEffect, createResource, createSignal, For, Match, on, Show, Switch } from "solid-js";
-import { getHome, listReceivables, type InstallmentStatus } from "../api/portal";
+import { listReceivables, type InstallmentStatus } from "../api/portal";
 import { Badge } from "../components/Badge";
 import { Button } from "../components/Button";
 import { EmptyState } from "../components/EmptyState";
@@ -22,43 +22,30 @@ const FILTERS: { value: Filter; label: string }[] = [
 const METHOD_WORD = { credit: "crédito", debit: "débito", pix: "pix" } as const;
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/**
- * Friday of the week that starts on `monday`.
- * Contract gap: GET /v1/receivables requires `to`, but the response only gives
- * `previous_from` / `next_from`. Until it also gives the matching `to` (or makes `to`
- * optional), the portal builds the query window here. It never shows this date.
- */
-export function fridayOf(monday: string) {
-  const d = new Date(`${monday}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + 4);
-  return d.toISOString().slice(0, 10);
-}
 
 export function Receivables() {
   usePageTitle("Agenda de recebíveis");
   const navigate = useNavigate();
-  const [params, setParams] = useSearchParams<{ semana?: string }>();
+  // The window in the URL (?de=&ate=), always a pair the core gave us; none = current week.
+  const [params, setParams] = useSearchParams<{ de?: string; ate?: string }>();
   const [filter, setFilter] = createSignal<Filter>("all");
   // Compact by default: one line per day, details on demand.
   const [open, setOpen] = createSignal<Set<string>>(new Set());
 
-  // Without ?semana=, start on the week the core reports as current (GET /v1/home).
-  const [homeR] = createResource(() => (ISO_DAY.test(params.semana ?? "") ? null : true), getHome);
-  const home = readable(homeR);
-  const from = () => (ISO_DAY.test(params.semana ?? "") ? (params.semana as string) : home()?.week.from);
-  const to = () => (ISO_DAY.test(params.semana ?? "") ? fridayOf(params.semana as string) : home()?.week.to);
+  const window = () => {
+    const from = params.de ?? "";
+    const to = params.ate ?? "";
+    return ISO_DAY.test(from) && ISO_DAY.test(to) ? { from, to } : null;
+  };
+  const windowKey = () => `${window()?.from ?? ""}..${window()?.to ?? ""}`;
 
   const [weekR, { refetch }] = createResource(
-    () => {
-      const f = from();
-      const t = to();
-      return f && t ? { from: f, to: t, status: filter() } : null;
-    },
-    (q) => listReceivables(q.from, q.to, q.status === "all" ? undefined : q.status),
+    () => ({ window: window(), status: filter(), key: windowKey() }),
+    (q) => listReceivables(q.window, q.status === "all" ? undefined : q.status),
   );
   const week = readable(weekR);
 
-  createEffect(on([from, filter], () => setOpen(new Set<string>()), { defer: true }));
+  createEffect(on([windowKey, filter], () => setOpen(new Set<string>()), { defer: true }));
 
   const toggle = (date: string) => {
     const next = new Set(open());
@@ -66,14 +53,16 @@ export function Receivables() {
     else next.add(date);
     setOpen(next);
   };
-  const goWeek = (monday: string | null | undefined, keepFocusOn: "prev" | "next") => {
-    if (!monday) return;
-    setParams({ semana: monday });
+  // Previous/next windows come ready from the core (previous_from/_to, next_from/_to).
+  const goWeek = (from: string | null | undefined, to: string | null | undefined, keepFocusOn: "prev" | "next") => {
+    if (!from || !to) return;
+    setParams({ de: from, ate: to });
     queueMicrotask(() => document.getElementById(keepFocusOn === "prev" ? "ag-prev" : "ag-next")?.focus());
   };
   const openSale = (id: string) => navigate(`/vendas/${encodeURIComponent(id)}`, { state: { from: "/agenda" } });
-  const loading = () => (home.loading || week.loading) && !week();
-  const failed = () => home.error ?? week.error;
+  // Any reload (week or filter) shows the skeleton, never the previous week under the new controls.
+  const loading = () => week.loading;
+  const failed = () => week.error;
 
   return (
     <>
@@ -81,7 +70,7 @@ export function Receivables() {
         <div>
           <h1>Agenda de recebíveis</h1>
           <p>
-            <Show when={week()} fallback={loading() ? <Skeleton width="280px" /> : null}>
+            <Show when={!loading() && week()} fallback={loading() ? <Skeleton width="280px" /> : null}>
               {(w) => <>{`${rangeLabel(w().from, w().to)} · ${money(w().total_net)} líquidos`}</>}
             </Show>
           </p>
@@ -92,12 +81,12 @@ export function Receivables() {
             size="sm"
             id="ag-prev"
             disabled={!week()?.previous_from}
-            onClick={() => goWeek(week()?.previous_from, week()?.previous_from ? "prev" : "next")}
+            onClick={() => goWeek(week()?.previous_from, week()?.previous_to, week()?.previous_from ? "prev" : "next")}
           >
             <Icon name="chevron" class="ico flip" />
             Semana anterior
           </Button>
-          <Button variant="outline" size="sm" id="ag-next" disabled={!week()?.next_from} onClick={() => goWeek(week()?.next_from, "next")}>
+          <Button variant="outline" size="sm" id="ag-next" disabled={!week()?.next_from} onClick={() => goWeek(week()?.next_from, week()?.next_to, "next")}>
             Próxima semana
             <Icon name="chevron" />
           </Button>
