@@ -10,7 +10,7 @@ use domain::rates::{Brand, PaymentMethod, RateTable};
 use domain::sale::{NewSale, Sale};
 use domain::{Bp, Cents};
 use proptest::prelude::*;
-use time::{Date, Duration};
+use time::{Date, Duration, Weekday};
 
 /// The contract's quote limit: 1 cent to R$ 1.000.000,00.
 const MAX_GROSS: i64 = 100_000_000;
@@ -61,6 +61,31 @@ proptest! {
         // Leftover cents only on the 1st installment.
         let rest = &s.installments[1..];
         prop_assert!(rest.iter().all(|i| i.gross == rest[0].gross && i.net == rest[0].net));
+    }
+
+    #[test]
+    fn debit_lands_on_the_next_weekday(offset in 0i64..3650, gross in 1..=MAX_GROSS) {
+        let sale_date = date(2026, 3, 1) + Duration::days(offset);
+        let new = NewSale {
+            id: "sal".into(),
+            sale_date,
+            brand: Brand::Visa,
+            payment_method: PaymentMethod::Debit,
+            installment_count: 1,
+            gross: Cents::new(gross),
+        };
+        let due = Sale::create(new, &padrao()).unwrap().installments[0].due_date;
+        let weekend = |d: Date| matches!(d.weekday(), Weekday::Saturday | Weekday::Sunday);
+        prop_assert!(!weekend(due));
+        prop_assert!(due > sale_date);
+        // At most 3 days (Friday -> Monday), and every day skipped is a weekend day.
+        let max = if sale_date.weekday() == Weekday::Friday { 3 } else { 2 };
+        prop_assert!(due <= sale_date + Duration::days(max));
+        let mut day = sale_date + Duration::days(1);
+        while day < due {
+            prop_assert!(weekend(day));
+            day += Duration::days(1);
+        }
     }
 
     #[test]

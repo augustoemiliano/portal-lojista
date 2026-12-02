@@ -4,6 +4,7 @@ use std::fmt;
 
 use time::{Date, Duration};
 
+use crate::calendar::next_business_day;
 use crate::rates::{Brand, PaymentMethod, Pricing, Product, RateTable};
 use crate::{Bp, Cents, DomainError, Result};
 
@@ -161,18 +162,18 @@ fn split(total: Cents, count: u32) -> Result<Vec<Cents>> {
     Ok(parts)
 }
 
-/// Pix lands on the sale date, debit the day after (no business-day calendar yet), credit
-/// every 30 days per installment.
+/// Pix lands on the sale date, debit on the next business day, credit every 30 calendar
+/// days per installment.
 fn due_date(sale_date: Date, method: PaymentMethod, number: u32) -> Result<Date> {
-    let days = match method {
-        PaymentMethod::Pix => 0,
-        PaymentMethod::Debit => 1,
+    let credit_days = match method {
+        PaymentMethod::Pix => return Ok(sale_date),
+        PaymentMethod::Debit => return next_business_day(sale_date),
         PaymentMethod::Credit => CREDIT_INTERVAL_DAYS
             .checked_mul(i64::from(number))
             .ok_or(DomainError::Overflow)?,
     };
     sale_date
-        .checked_add(Duration::days(days))
+        .checked_add(Duration::days(credit_days))
         .ok_or(DomainError::Overflow)
 }
 
