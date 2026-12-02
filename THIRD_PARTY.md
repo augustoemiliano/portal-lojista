@@ -25,3 +25,12 @@ Instaladas pelo npm, com versão fixada em `web/package.json` e no `web/package-
 | jsdom | 31.0.1 | MIT | DOM para os testes (dev) |
 
 Linha 1.x do Solid: o Solid 2 estável exige `@solidjs/web` e o plugin do Vite para ele ainda está em pré-lançamento.
+
+## Dependências do core (`core/`)
+
+Baixadas pelo Cargo, com versão fixada no `core/Cargo.lock`. Nenhum arquivo delas é copiado para o repositório.
+
+| Crate | Versão | Licença | Uso |
+| --- | --- | --- | --- |
+| time | 0.3.55 | MIT OR Apache-2.0 | Datas de calendário (vencimentos, vigência das tabelas) |
+| proptest | 1.12.0 | MIT OR Apache-2.0 | Testes de propriedade (dev) |

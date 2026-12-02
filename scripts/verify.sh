@@ -1,8 +1,21 @@
 #!/usr/bin/env bash
-# Verifies the web portal: style rule, typecheck, tests and production build.
+# Verifies the core (format, lint, tests) and the web portal (style rule, typecheck,
+# tests and production build).
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+cd "$root/core"
+
+echo "==> Core: format"
+cargo fmt --check
+
+echo "==> Core: lint"
+cargo clippy --all-targets -- -D warnings
+
+echo "==> Core: tests"
+cargo test
+
 cd "$root/web"
 
 if [ ! -d node_modules ]; then

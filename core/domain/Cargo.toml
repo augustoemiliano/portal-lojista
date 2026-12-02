@@ -1,0 +1,16 @@
+[package]
+name = "domain"
+version = "0.1.0"
+description = "Pure calculation rules of the Portal do Lojista: fees, installments, receivables, anticipation and ledger."
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+time = "0.3.55"
+
+[dev-dependencies]
+proptest = "1.12.0"
+
+[lints]
+workspace = true
