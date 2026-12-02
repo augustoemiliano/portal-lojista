@@ -50,6 +50,8 @@ const PATHS = {
       <path d="M12 10v4M12 17h.01" />
     </>
   ),
+  up: () => <path d="M7 17L17 7M9 7h8v8" />,
+  down: () => <path d="M7 7l10 10M17 9v8H9" />,
   chart: () => <path d="M4 20V10M10 20V4M16 20v-7M21 20H3" />,
   chevron: () => <path d="M9 6l6 6-6 6" />,
   store: () => <path d="M4 9l1.5-5h13L20 9M4 9v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V9M4 9h16M9 20v-6h6v6" />,
