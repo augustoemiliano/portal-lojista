@@ -56,12 +56,13 @@ fn visa_credit_3x_420_00() {
     assert_eq!((s.fee, s.net), (c(1554), c(40446)));
     assert_eq!(s.rate_table_version_id, "rtv_padrao_20260901");
     assert!(!s.remainder_in_first_installment());
-    // Every 30 days, as in the contract example `SaleToday3x`.
+    // Every 30 days, as in the contract example `SaleToday3x`; the 2nd base date,
+    // 2027-01-24, is a Sunday and moves to Monday.
     assert_eq!(
         parts(&s),
         vec![
             (14000, 518, 13482, date(2026, 12, 25)),
-            (14000, 518, 13482, date(2027, 1, 24)),
+            (14000, 518, 13482, date(2027, 1, 25)),
             (14000, 518, 13482, date(2027, 2, 23)),
         ]
     );
@@ -194,8 +195,8 @@ fn old_sale_keeps_the_version_in_force_on_its_date() {
     for rest in &p[1..] {
         assert_eq!((rest.0, rest.1, rest.2), (46100, 2029, 44071));
     }
-    // Due dates of the contract example, every 30 days; installment 6 is the one in
-    // `AnticipatableInstallments` (2026-11-26).
+    // Due dates of the contract example, every 30 days from the sale; #4, #7 and #11 fall on
+    // a weekend and move to Monday. Installment 6 is the one in `AnticipatableInstallments`.
     let due: Vec<Date> = p.iter().map(|x| x.3).collect();
     assert_eq!(
         due,
@@ -203,14 +204,14 @@ fn old_sale_keeps_the_version_in_force_on_its_date() {
             date(2026, 6, 29),
             date(2026, 7, 29),
             date(2026, 8, 28),
-            date(2026, 9, 27),
+            date(2026, 9, 28),
             date(2026, 10, 27),
             date(2026, 11, 26),
-            date(2026, 12, 26),
+            date(2026, 12, 28),
             date(2027, 1, 25),
             date(2027, 2, 24),
             date(2027, 3, 26),
-            date(2027, 4, 25),
+            date(2027, 4, 26),
             date(2027, 5, 25),
         ]
     );
