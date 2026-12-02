@@ -89,6 +89,37 @@ proptest! {
     }
 
     #[test]
+    fn credit_lands_on_a_weekday_counted_from_the_sale(
+        offset in 0i64..3650,
+        count in 1u32..=12,
+        gross in 1..=MAX_GROSS,
+    ) {
+        let sale_date = date(2026, 3, 1) + Duration::days(offset);
+        let new = NewSale {
+            id: "sal".into(),
+            sale_date,
+            brand: Brand::Elo,
+            payment_method: PaymentMethod::Credit,
+            installment_count: count,
+            gross: Cents::new(gross),
+        };
+        let weekend = |d: Date| matches!(d.weekday(), Weekday::Saturday | Weekday::Sunday);
+        for inst in Sale::create(new, &padrao()).unwrap().installments {
+            // The base counts from the sale date, never from a shifted earlier installment.
+            let base = sale_date + Duration::days(30 * i64::from(inst.id.number));
+            prop_assert!(!weekend(inst.due_date));
+            prop_assert!(inst.due_date >= base);
+            prop_assert!(inst.due_date <= base + Duration::days(2));
+            // Only weekend days are skipped; a weekday base is kept as is.
+            let mut day = base;
+            while day < inst.due_date {
+                prop_assert!(weekend(day));
+                day += Duration::days(1);
+            }
+        }
+    }
+
+    #[test]
     fn ledger_balance_is_the_sum_of_entries(amounts in prop::collection::vec(1i64..=MAX_GROSS, 0..50)) {
         let mut ledger = Ledger::new();
         let on = date(2026, 11, 25);
