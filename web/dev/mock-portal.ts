@@ -108,6 +108,8 @@ function detail(s: MockSale) {
   const received = installments.filter((i) => i.status === "received").length;
   return {
     ...sum,
+    sale_date: saleDate,
+    is_today: saleDate === TODAY,
     status: received === 0 ? "expected" : received === installments.length ? "received" : "partially_received",
     product: product(s.payment_method, s.installment_count),
     settlement: settlement(s.payment_method, s.installment_count),
@@ -288,10 +290,13 @@ function week2(): Ins[] {
   return out;
 }
 
-const WEEKS: Record<string, { from: string; to: string; previous_from: string | null; next_from: string | null; installments: Ins[] }> = {
-  "2026-11-23": { from: "2026-11-23", to: "2026-11-27", previous_from: null, next_from: "2026-11-30", installments: WEEK1 },
-  "2026-11-30": { from: "2026-11-30", to: "2026-12-04", previous_from: "2026-11-23", next_from: null, installments: week2() },
+type Week = { from: string; to: string; previous_from: string | null; previous_to: string | null; next_from: string | null; next_to: string | null; installments: Ins[] };
+const WEEKS: Record<string, Week> = {
+  "2026-11-23": { from: "2026-11-23", to: "2026-11-27", previous_from: null, previous_to: null, next_from: "2026-11-30", next_to: "2026-12-04", installments: WEEK1 },
+  "2026-11-30": { from: "2026-11-30", to: "2026-12-04", previous_from: "2026-11-23", previous_to: "2026-11-27", next_from: null, next_to: null, installments: week2() },
 };
+/** The current week (Monday to Friday, São Paulo), used when the query has no from/to. */
+export const CURRENT_WEEK = { from: "2026-11-23", to: "2026-11-27" };
 
 const dayStatus = (d: string) => (d < TODAY ? "received" : d === TODAY ? "today" : "expected");
 
@@ -308,7 +313,9 @@ export function receivables(from: string, to: string, status: string | null, emp
     to,
     total_net: days.reduce((a, d) => a + d.total_net, 0),
     previous_from: week?.previous_from ?? null,
+    previous_to: week?.previous_to ?? null,
     next_from: week?.next_from ?? null,
+    next_to: week?.next_to ?? null,
     days,
   };
 }
@@ -322,12 +329,16 @@ export function salesPage(params: URLSearchParams, empty: boolean) {
   const amount = params.get("amount");
   const limit = Math.min(100, Math.max(1, Number(params.get("limit") ?? 20) || 20));
   const offset = Number(Buffer.from(params.get("cursor") ?? "", "base64url").toString() || 0) || 0;
-  const firstDay = period === "today" ? TODAY : period === "last_7_days" ? addDays(TODAY, -6) : "2026-11-01";
+  // from/to (sent together, validated by the route) win over the period shortcut.
+  const from = params.get("from");
+  const to = params.get("to");
+  const firstDay = from ?? (period === "today" ? TODAY : period === "last_7_days" ? addDays(TODAY, -6) : "2026-11-01");
+  const lastDay = to ?? TODAY;
   const rows = empty
     ? []
     : ALL_SALES.filter((s) => {
         const d = s.sold_at.slice(0, 10);
-        if (d < firstDay || d > TODAY) return false;
+        if (d < firstDay || d > lastDay) return false;
         if (method && s.payment_method !== method) return false;
         if (amount && !String(s.gross).includes(amount) && !String(s.net).includes(amount)) return false;
         return true;
@@ -343,6 +354,8 @@ export function salesPage(params: URLSearchParams, empty: boolean) {
   }
   const page = rows.slice(offset, offset + limit);
   return {
+    today: TODAY,
+    period: { from: firstDay, to: lastDay },
     summary: { count: rows.length, gross: rows.reduce((a, s) => a + s.gross, 0), net: rows.reduce((a, s) => a + s.net, 0) },
     days: [...byDay.values()],
     data: page,
@@ -355,6 +368,7 @@ export function salesPage(params: URLSearchParams, empty: boolean) {
 const EXAMPLES: Record<string, unknown> = {
   sal_20261125_1432: {
     ...TODAY_SALES[0],
+    sale_date: "2026-11-25", is_today: true,
     status: "expected", fee_matches_table: true, product: "credit_2_to_6", settlement: "installment_every_30_days", current_fee_bp: 370,
     rate_table_version: TABLES[0].ref, remainder_in_first_installment: false, has_ledger_entries: false,
     installments: [
@@ -364,7 +378,7 @@ const EXAMPLES: Record<string, unknown> = {
     ],
   },
   sal_20260530_553200: {
-    id: "sal_20260530_553200", sold_at: "2026-05-30T15:00:00-03:00", brand: "mastercard", payment_method: "credit", installment_count: 12,
+    id: "sal_20260530_553200", sold_at: "2026-05-30T15:00:00-03:00", sale_date: "2026-05-30", is_today: false, brand: "mastercard", payment_method: "credit", installment_count: 12,
     status: "partially_received", fee_matches_table: true, product: "credit_7_to_12", settlement: "installment_every_30_days",
     gross: 553200, fee_bp: 440, fee: 24341, net: 528859, current_fee_bp: 420, rate_table_version: TABLES[1].ref,
     remainder_in_first_installment: true, has_ledger_entries: true,

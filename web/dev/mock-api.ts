@@ -14,7 +14,7 @@
  * - any e-mail starting with "fora@"        → 503 service-unavailable
  */
 import type { Connect, Plugin } from "vite";
-import { HOME, receivables, saleDetail, salesPage } from "./mock-portal.ts";
+import { CURRENT_WEEK, HOME, receivables, saleDetail, salesPage } from "./mock-portal.ts";
 
 type Req = Connect.IncomingMessage;
 type Res = Parameters<Connect.NextHandleFunction>[1];
@@ -300,12 +300,15 @@ async function handle(req: Req, res: Res) {
     const empty = scenario === "empty";
     if (path === "/v1/home") return send(res, 200, empty ? EMPTY_HOME : HOME);
     if (path === "/v1/receivables") {
-      const from = url.searchParams.get("from") ?? "";
-      const to = url.searchParams.get("to") ?? "";
+      const qFrom = url.searchParams.get("from");
+      const qTo = url.searchParams.get("to");
       const status = url.searchParams.get("status");
       const errors = [];
-      if (!ISO_DAY.test(from)) errors.push({ field: "from", message: "Informe a segunda-feira da semana." });
-      if (!ISO_DAY.test(to) || to < from) errors.push({ field: "to", message: "Informe a sexta-feira da semana." });
+      // from/to are optional but go together; without them the window is the current week.
+      const pairErr = pairError(qFrom, qTo, 31);
+      if (pairErr) errors.push(pairErr);
+      const from = qFrom ?? CURRENT_WEEK.from;
+      const to = qTo ?? CURRENT_WEEK.to;
       if (status && !["received", "expected", "anticipated"].includes(status)) errors.push({ field: "status", message: "Situação inválida." });
       if (errors.length) return validation(res, errors);
       return send(res, 200, receivables(from, to, status, empty));
@@ -316,6 +319,8 @@ async function handle(req: Req, res: Res) {
       if (p.get("period") && !["today", "last_7_days", "this_month"].includes(p.get("period") ?? "")) errors.push({ field: "period", message: "Período inválido." });
       if (p.get("payment_method") && !["credit", "debit", "pix"].includes(p.get("payment_method") ?? "")) errors.push({ field: "payment_method", message: "Forma de pagamento inválida." });
       if (p.get("amount") && !/^[0-9]{1,12}$/.test(p.get("amount") ?? "")) errors.push({ field: "amount", message: "Use só números." });
+      const pairErr = pairError(p.get("from"), p.get("to"), 366);
+      if (pairErr) errors.push(pairErr);
       if (errors.length) return validation(res, errors);
       return send(res, 200, salesPage(p, empty));
     }
@@ -331,6 +336,19 @@ async function handle(req: Req, res: Res) {
 /** Dev-only switch for screenshots and manual checks: normal data, an empty store, errors, or slow answers. */
 type Scenario = "normal" | "empty" | "error" | "slow";
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** from/to go together, are calendar days, in order, and span at most `maxDays`. */
+function pairError(from: string | null, to: string | null, maxDays: number) {
+  if (from === null && to === null) return null;
+  if (from === null) return { field: "from", message: "Envie from junto com to." };
+  if (to === null) return { field: "to", message: "Envie to junto com from." };
+  if (!ISO_DAY.test(from)) return { field: "from", message: "Use uma data no formato AAAA-MM-DD." };
+  if (!ISO_DAY.test(to)) return { field: "to", message: "Use uma data no formato AAAA-MM-DD." };
+  if (to < from) return { field: "to", message: "A data final vem depois da inicial." };
+  const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+  if (days > maxDays) return { field: "to", message: `O período vai até ${maxDays} dias.` };
+  return null;
+}
 let scenario: Scenario = "normal";
 const EMPTY_HOME = {
   ...HOME,
