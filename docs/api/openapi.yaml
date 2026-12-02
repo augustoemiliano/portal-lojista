@@ -19,12 +19,17 @@ info:
       `*_amount`, `gross`, `fee`, `net`, `cost`, `balance*` are cents.
     - **Rates**: integer basis points. `370` = 3,70%. Fields ending in `_bp` and every
       value inside a `RateSet` are basis points.
-    - **Dates**: ISO 8601. Calendar dates (`date`) are business days in
+    - **Dates**: ISO 8601. Calendar dates (`date`) are days in
       `America/Sao_Paulo`. Instants (`date-time`) carry an offset, e.g.
       `2026-11-25T14:32:00-03:00`. "Today" is always the São Paulo date.
     - **Rounding**: the fee is computed once per sale, `round_half_up(gross * bp / 10000)`,
       and `net = gross - fee`. Gross and net are split evenly across installments with the
       leftover cents on the 1st one; an installment's fee is its gross minus its net.
+    - **Due dates**: credit installment `n` (1 for one-shot) is due on
+      `sale_date + 30 × n` calendar days, not on the same day of each following month
+      (a sale on 2026-11-25 is due 2026-12-25, 2027-01-24, 2027-02-23). Credit due dates
+      can fall on a weekend or holiday; moving them to the next business day is still
+      open. Pix lands on the sale date, debit on the next business day.
     - **Names**: JSON fields in `snake_case`; enums in `snake_case`.
     - **Errors**: RFC 7807 `application/problem+json`. `type` is a stable URI under
       `https://portal-lojista.example/problems/`. Validation errors (`422`) and business
@@ -1271,7 +1276,7 @@ components:
       enum: [debit, credit_one_shot, credit_2_to_6, credit_7_to_12, pix]
     Settlement:
       type: string
-      description: 'When money lands: pix `instant`, debit `next_business_day`, credit one-shot `in_30_days`, installments `installment_every_30_days`.'
+      description: 'When money lands: pix `instant` (on the sale date), debit `next_business_day`, credit one-shot `in_30_days` (sale date + 30 calendar days), installments `installment_every_30_days` (installment n on sale date + 30 × n calendar days, never "same day next month").'
       enum: [instant, next_business_day, in_30_days, installment_every_30_days]
     BrandPair:
       type: object
@@ -2076,7 +2081,7 @@ components:
             total_net: 180581
             anticipations: []
             installments:
-              - { id: ins_20260828_126000_3, sale_id: sal_20260828_126000, brand: visa, payment_method: credit, number: 3, installment_count: 3, due_date: '2026-11-27', status: expected, gross: 42000, fee: 1638, net: 40362, sale_date: '2026-08-28', sale_gross: 126000, anticipatable: true, anticipation_id: null }
+              - { id: ins_20260829_126000_3, sale_id: sal_20260829_126000, brand: visa, payment_method: credit, number: 3, installment_count: 3, due_date: '2026-11-27', status: expected, gross: 42000, fee: 1638, net: 40362, sale_date: '2026-08-29', sale_gross: 126000, anticipatable: true, anticipation_id: null }
               - { id: ins_20260928_318000_2, sale_id: sal_20260928_318000, brand: mastercard, payment_method: credit, number: 2, installment_count: 5, due_date: '2026-11-27', status: expected, gross: 63600, fee: 2354, net: 61246, sale_date: '2026-09-28', sale_gross: 318000, anticipatable: true, anticipation_id: null }
               - { id: ins_20261028_35010_1, sale_id: sal_20261028_35010, brand: visa, payment_method: credit, number: 1, installment_count: 1, due_date: '2026-11-27', status: expected, gross: 35010, fee: 1012, net: 33998, sale_date: '2026-10-28', sale_gross: 35010, anticipatable: true, anticipation_id: null }
               - { id: ins_20261028_93600_1, sale_id: sal_20261028_93600, brand: hipercard, payment_method: credit, number: 1, installment_count: 2, due_date: '2026-11-27', status: expected, gross: 46800, fee: 1825, net: 44975, sale_date: '2026-10-28', sale_gross: 93600, anticipatable: true, anticipation_id: null }
@@ -2117,8 +2122,8 @@ components:
         has_ledger_entries: false
         installments:
           - { id: ins_20261125_1432_1, number: 1, due_date: '2026-12-25', status: expected, gross: 14000, fee: 518, net: 13482, anticipation_id: null }
-          - { id: ins_20261125_1432_2, number: 2, due_date: '2027-01-25', status: expected, gross: 14000, fee: 518, net: 13482, anticipation_id: null }
-          - { id: ins_20261125_1432_3, number: 3, due_date: '2027-02-25', status: expected, gross: 14000, fee: 518, net: 13482, anticipation_id: null }
+          - { id: ins_20261125_1432_2, number: 2, due_date: '2027-01-24', status: expected, gross: 14000, fee: 518, net: 13482, anticipation_id: null }
+          - { id: ins_20261125_1432_3, number: 3, due_date: '2027-02-23', status: expected, gross: 14000, fee: 518, net: 13482, anticipation_id: null }
     SaleOldTable12x:
       summary: Mastercard 12x sold on 30/05 — keeps the previous table's 4,40% (today it would be 4,20%)
       value:
@@ -2140,18 +2145,18 @@ components:
         remainder_in_first_installment: true
         has_ledger_entries: true
         installments:
-          - { id: ins_20260530_553200_1, number: 1, due_date: '2026-06-26', status: received, gross: 46100, fee: 2022, net: 44078, anticipation_id: null }
-          - { id: ins_20260530_553200_2, number: 2, due_date: '2026-07-26', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
-          - { id: ins_20260530_553200_3, number: 3, due_date: '2026-08-26', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
-          - { id: ins_20260530_553200_4, number: 4, due_date: '2026-09-26', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
-          - { id: ins_20260530_553200_5, number: 5, due_date: '2026-10-26', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_1, number: 1, due_date: '2026-06-29', status: received, gross: 46100, fee: 2022, net: 44078, anticipation_id: null }
+          - { id: ins_20260530_553200_2, number: 2, due_date: '2026-07-29', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_3, number: 3, due_date: '2026-08-28', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_4, number: 4, due_date: '2026-09-27', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_5, number: 5, due_date: '2026-10-27', status: received, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
           - { id: ins_20260530_553200_6, number: 6, due_date: '2026-11-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
           - { id: ins_20260530_553200_7, number: 7, due_date: '2026-12-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
-          - { id: ins_20260530_553200_8, number: 8, due_date: '2027-01-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
-          - { id: ins_20260530_553200_9, number: 9, due_date: '2027-02-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_8, number: 8, due_date: '2027-01-25', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_9, number: 9, due_date: '2027-02-24', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
           - { id: ins_20260530_553200_10, number: 10, due_date: '2027-03-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
-          - { id: ins_20260530_553200_11, number: 11, due_date: '2027-04-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
-          - { id: ins_20260530_553200_12, number: 12, due_date: '2027-05-26', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_11, number: 11, due_date: '2027-04-25', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
+          - { id: ins_20260530_553200_12, number: 12, due_date: '2027-05-25', status: expected, gross: 46100, fee: 2029, net: 44071, anticipation_id: null }
 
     Ledger:
       summary: November, newest first (first page)
@@ -2246,7 +2251,7 @@ components:
           - { installment_id: 'ins_20260530_553200_6', due_date: '2026-11-26', days_ahead: 1, face_value: 44071, cost: 29, net: 44042 }
           - { installment_id: 'ins_20261027_52520_1', due_date: '2026-11-26', days_ahead: 1, face_value: 51002, cost: 34, net: 50968 }
           - { installment_id: 'ins_20260927_81000_2', due_date: '2026-11-26', days_ahead: 1, face_value: 38920, cost: 26, net: 38894 }
-          - { installment_id: 'ins_20260828_126000_3', due_date: '2026-11-27', days_ahead: 2, face_value: 40362, cost: 54, net: 40308 }
+          - { installment_id: 'ins_20260829_126000_3', due_date: '2026-11-27', days_ahead: 2, face_value: 40362, cost: 54, net: 40308 }
           - { installment_id: 'ins_20260928_318000_2', due_date: '2026-11-27', days_ahead: 2, face_value: 61246, cost: 81, net: 61165 }
           - { installment_id: 'ins_20261028_35010_1', due_date: '2026-11-27', days_ahead: 2, face_value: 33998, cost: 45, net: 33953 }
           - { installment_id: 'ins_20261028_93600_1', due_date: '2026-11-27', days_ahead: 2, face_value: 44975, cost: 60, net: 44915 }

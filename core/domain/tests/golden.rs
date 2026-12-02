@@ -56,8 +56,7 @@ fn visa_credit_3x_420_00() {
     assert_eq!((s.fee, s.net), (c(1554), c(40446)));
     assert_eq!(s.rate_table_version_id, "rtv_padrao_20260901");
     assert!(!s.remainder_in_first_installment());
-    // Every 30 days. The contract example `SaleToday3x` shows 2027-01-25 / 2027-02-25
-    // (calendar months); see the PR notes.
+    // Every 30 days, as in the contract example `SaleToday3x`.
     assert_eq!(
         parts(&s),
         vec![
@@ -151,8 +150,26 @@ fn old_sale_keeps_the_version_in_force_on_its_date() {
     for rest in &p[1..] {
         assert_eq!((rest.0, rest.1, rest.2), (46100, 2029, 44071));
     }
-    // Installment 6 is due 2026-11-26, as in `AnticipatableInstallments`.
-    assert_eq!(p[5].3, date(2026, 11, 26));
+    // Due dates of the contract example, every 30 days; installment 6 is the one in
+    // `AnticipatableInstallments` (2026-11-26).
+    let due: Vec<Date> = p.iter().map(|x| x.3).collect();
+    assert_eq!(
+        due,
+        vec![
+            date(2026, 6, 29),
+            date(2026, 7, 29),
+            date(2026, 8, 28),
+            date(2026, 9, 27),
+            date(2026, 10, 27),
+            date(2026, 11, 26),
+            date(2026, 12, 26),
+            date(2027, 1, 25),
+            date(2027, 2, 24),
+            date(2027, 3, 26),
+            date(2027, 4, 25),
+            date(2027, 5, 25),
+        ]
+    );
 }
 
 #[test]
@@ -232,7 +249,7 @@ fn book() -> Vec<Installment> {
         expected("sal_20260530_553200", 6, thu, 44071),
         expected("sal_20261027_52520", 1, thu, 51002),
         expected("sal_20260927_81000", 2, thu, 38920),
-        expected("sal_20260828_126000", 3, fri, 40362),
+        expected("sal_20260829_126000", 3, fri, 40362),
         expected("sal_20260928_318000", 2, fri, 61246),
         expected("sal_20261028_35010", 1, fri, 33998),
         expected("sal_20261028_93600", 1, fri, 44975),
@@ -460,4 +477,199 @@ fn receivables_week_by_day() {
             to: date(2026, 11, 23)
         })
     );
+}
+
+/// Every credit installment of the contract example `ReceivablesWeek`, rebuilt from its sale:
+/// same due date (sale date + 30 × n), gross, fee and net.
+#[test]
+fn receivables_week_example_matches_the_core() {
+    type Row = (
+        &'static str,
+        (i32, u8, u8),
+        Brand,
+        u32,
+        i64,
+        u32,
+        (i32, u8, u8),
+        (i64, i64, i64),
+    );
+    let rows: [Row; 16] = [
+        (
+            "sal_20260924_128400",
+            (2026, 9, 24),
+            Brand::Visa,
+            3,
+            128400,
+            2,
+            (2026, 11, 23),
+            (42800, 1584, 41216),
+        ),
+        (
+            "sal_20261024_59900",
+            (2026, 10, 24),
+            Brand::Mastercard,
+            2,
+            59900,
+            1,
+            (2026, 11, 23),
+            (29950, 1108, 28842),
+        ),
+        (
+            "sal_20260626_153000",
+            (2026, 6, 26),
+            Brand::Mastercard,
+            6,
+            153000,
+            5,
+            (2026, 11, 23),
+            (25500, 995, 24505),
+        ),
+        (
+            "sal_20260826_329000",
+            (2026, 8, 26),
+            Brand::Mastercard,
+            10,
+            329000,
+            3,
+            (2026, 11, 24),
+            (32900, 1448, 31452),
+        ),
+        (
+            "sal_20261025_44280",
+            (2026, 10, 25),
+            Brand::Visa,
+            1,
+            44280,
+            1,
+            (2026, 11, 24),
+            (44280, 1280, 43000),
+        ),
+        (
+            "sal_20260926_216600",
+            (2026, 9, 26),
+            Brand::Mastercard,
+            4,
+            216600,
+            2,
+            (2026, 11, 25),
+            (54150, 2004, 52146),
+        ),
+        (
+            "sal_20260728_242100",
+            (2026, 7, 28),
+            Brand::Visa,
+            6,
+            242100,
+            4,
+            (2026, 11, 25),
+            (40350, 1574, 38776),
+        ),
+        (
+            "sal_20261026_85800",
+            (2026, 10, 26),
+            Brand::Elo,
+            3,
+            85800,
+            1,
+            (2026, 11, 25),
+            (28600, 1114, 27486),
+        ),
+        (
+            "sal_20261027_99680",
+            (2026, 10, 27),
+            Brand::Visa,
+            1,
+            99680,
+            1,
+            (2026, 11, 26),
+            (99680, 2881, 96799),
+        ),
+        (
+            "sal_20260530_553200",
+            (2026, 5, 30),
+            Brand::Mastercard,
+            12,
+            553200,
+            6,
+            (2026, 11, 26),
+            (46100, 2029, 44071),
+        ),
+        (
+            "sal_20261027_52520",
+            (2026, 10, 27),
+            Brand::Mastercard,
+            1,
+            52520,
+            1,
+            (2026, 11, 26),
+            (52520, 1518, 51002),
+        ),
+        (
+            "sal_20260927_81000",
+            (2026, 9, 27),
+            Brand::Elo,
+            2,
+            81000,
+            2,
+            (2026, 11, 26),
+            (40500, 1580, 38920),
+        ),
+        (
+            "sal_20260829_126000",
+            (2026, 8, 29),
+            Brand::Visa,
+            3,
+            126000,
+            3,
+            (2026, 11, 27),
+            (42000, 1638, 40362),
+        ),
+        (
+            "sal_20260928_318000",
+            (2026, 9, 28),
+            Brand::Mastercard,
+            5,
+            318000,
+            2,
+            (2026, 11, 27),
+            (63600, 2354, 61246),
+        ),
+        (
+            "sal_20261028_35010",
+            (2026, 10, 28),
+            Brand::Visa,
+            1,
+            35010,
+            1,
+            (2026, 11, 27),
+            (35010, 1012, 33998),
+        ),
+        (
+            "sal_20261028_93600",
+            (2026, 10, 28),
+            Brand::Hipercard,
+            2,
+            93600,
+            1,
+            (2026, 11, 27),
+            (46800, 1825, 44975),
+        ),
+    ];
+    for (id, (y, m, d), brand, count, sale_gross, number, (dy, dm, dd), money) in rows {
+        let s = sale(
+            id,
+            date(y, m, d),
+            brand,
+            PaymentMethod::Credit,
+            count,
+            sale_gross,
+        );
+        let inst = &s.installments[number as usize - 1];
+        assert_eq!(inst.due_date, date(dy, dm, dd), "{id} #{number} due date");
+        assert_eq!(
+            (inst.gross.get(), inst.fee.get(), inst.net.get()),
+            money,
+            "{id} #{number} money"
+        );
+    }
 }
