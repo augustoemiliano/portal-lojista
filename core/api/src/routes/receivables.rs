@@ -143,15 +143,35 @@ pub fn add_days(date: Date, days: i64) -> ApiResult<Date> {
         .ok_or_else(|| ApiError::internal("date overflow"))
 }
 
+/// Monday and Friday of the week of `today`.
+pub fn current_week(today: Date) -> ApiResult<(Date, Date)> {
+    let back = 0i64.saturating_sub(i64::from(today.weekday().number_days_from_monday()));
+    let monday = add_days(today, back)?;
+    Ok((monday, add_days(monday, 4)?))
+}
+
+/// Days the previous / next window moves: 7 for each started week of the window, so a
+/// Monday-Friday window keeps its weekdays.
+fn step_days(from: Date, to: Date) -> i64 {
+    let len = i64::from(to.to_julian_day())
+        .saturating_sub(i64::from(from.to_julian_day()))
+        .saturating_add(1);
+    len.saturating_add(6)
+        .checked_div(7)
+        .unwrap_or(1)
+        .saturating_mul(7)
+}
+
 /// `GET /v1/receivables`.
 pub async fn list(
     State(state): State<AppState>,
     merchant: Merchant,
     params: Params,
 ) -> ApiResult<Json<Value>> {
+    let today = state.clock.today();
     let mut check = Check::default();
     let date = |name: &str, check: &mut Check| -> Option<Date> {
-        let raw = check.required(name, params.get(name))?;
+        let raw = params.get(name)?;
         let parsed = parse_date(raw);
         if parsed.is_none() {
             check.fail(name, "Use uma data no formato AAAA-MM-DD.");
@@ -160,6 +180,11 @@ pub async fn list(
     };
     let from = date("from", &mut check);
     let to = date("to", &mut check);
+    match (params.get("from"), params.get("to")) {
+        (Some(_), None) => check.fail("to", "Envie também a data final."),
+        (None, Some(_)) => check.fail("from", "Envie também a data inicial."),
+        _ => {}
+    }
     let filter = match params.get("status") {
         None => Filter::All,
         Some(s) => match model::parse_status(s) {
@@ -181,11 +206,11 @@ pub async fn list(
         }
     }
     check.finish()?;
-    let (Some(from), Some(to)) = (from, to) else {
-        return Err(ApiError::internal("validated receivables"));
+    let (from, to) = match (from, to) {
+        (Some(f), Some(t)) => (f, t),
+        _ => current_week(today)?,
     };
 
-    let today = state.clock.today();
     let w = window(&state.db, &merchant.merchant_id, from, to, today, filter).await?;
     let around = sqlx::query!(
         r#"SELECT
@@ -199,15 +224,22 @@ pub async fn list(
     )
     .fetch_one(&state.db)
     .await?;
-    let previous_from = if around.before {
-        Some(format_date(add_days(from, -7)?))
-    } else {
-        None
+    let step = step_days(from, to);
+    let shifted = |days: i64| -> ApiResult<(Option<String>, Option<String>)> {
+        Ok((
+            Some(format_date(add_days(from, days)?)),
+            Some(format_date(add_days(to, days)?)),
+        ))
     };
-    let next_from = if around.after {
-        Some(format_date(add_days(from, 7)?))
+    let (previous_from, previous_to) = if around.before {
+        shifted(0i64.saturating_sub(step))?
     } else {
-        None
+        (None, None)
+    };
+    let (next_from, next_to) = if around.after {
+        shifted(step)?
+    } else {
+        (None, None)
     };
 
     let days: Vec<Value> = w
@@ -234,7 +266,30 @@ pub async fn list(
         "to": format_date(to),
         "total_net": w.total_net.get(),
         "previous_from": previous_from,
+        "previous_to": previous_to,
         "next_from": next_from,
+        "next_to": next_to,
         "days": days,
     })))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use time::macros::date;
+
+    #[test]
+    fn weeks_and_steps() {
+        assert_eq!(
+            current_week(date!(2026 - 11 - 25)).ok(),
+            Some((date!(2026 - 11 - 23), date!(2026 - 11 - 27)))
+        );
+        assert_eq!(
+            current_week(date!(2026 - 11 - 29)).ok(),
+            Some((date!(2026 - 11 - 23), date!(2026 - 11 - 27)))
+        );
+        assert_eq!(step_days(date!(2026 - 11 - 23), date!(2026 - 11 - 27)), 7);
+        assert_eq!(step_days(date!(2026 - 11 - 01), date!(2026 - 11 - 30)), 35);
+        assert_eq!(step_days(date!(2026 - 11 - 25), date!(2026 - 11 - 25)), 7);
+    }
 }

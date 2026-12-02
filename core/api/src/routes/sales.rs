@@ -10,10 +10,13 @@ use time::OffsetDateTime;
 
 use crate::AppState;
 use crate::error::{ApiError, ApiResult};
-use crate::input::{self, Check, Params, format_date, format_instant};
+use crate::input::{self, Check, Params, format_date, format_instant, parse_date};
 use crate::model::{self, InstallmentFilter};
 use crate::routes::receivables::add_days;
 use crate::session::Merchant;
+
+/// Longest explicit period (`from`/`to`).
+const MAX_PERIOD_DAYS: i64 = 366;
 
 /// Keyset cursor: `<sold_at unix micros>|<sale id>` of the last row of the page.
 fn parse_cursor(raw: &str) -> Option<(OffsetDateTime, String)> {
@@ -36,14 +39,43 @@ pub async fn list(
 ) -> ApiResult<Json<Value>> {
     let today = state.clock.today();
     let mut check = Check::default();
-    let from = match params.get("period").unwrap_or("today") {
-        "today" => today,
-        "last_7_days" => add_days(today, -6)?,
-        "this_month" => today.replace_day(1).map_err(ApiError::internal)?,
-        _ => {
-            check.fail("period", "Use today, last_7_days ou this_month.");
-            today
+    let (from, to) = match (params.get("from"), params.get("to")) {
+        // An explicit period wins over the `period` shortcut.
+        (Some(f), Some(t)) => {
+            let (f, t) = (parse_date(f), parse_date(t));
+            if f.is_none() {
+                check.fail("from", "Use uma data no formato AAAA-MM-DD.");
+            }
+            if t.is_none() {
+                check.fail("to", "Use uma data no formato AAAA-MM-DD.");
+            }
+            let (f, t) = (f.unwrap_or(today), t.unwrap_or(today));
+            match i64::from(t.to_julian_day()).checked_sub(i64::from(f.to_julian_day())) {
+                Some(d) if d < 0 => check.fail("to", "A data final vem antes da inicial."),
+                Some(d) if d >= MAX_PERIOD_DAYS => {
+                    check.fail("to", "Escolha um período de até 366 dias.")
+                }
+                _ => {}
+            }
+            (f, t)
         }
+        (Some(_), None) => {
+            check.fail("to", "Envie também a data final.");
+            (today, today)
+        }
+        (None, Some(_)) => {
+            check.fail("from", "Envie também a data inicial.");
+            (today, today)
+        }
+        (None, None) => match params.get("period").unwrap_or("today") {
+            "today" => (today, today),
+            "last_7_days" => (add_days(today, -6)?, today),
+            "this_month" => (today.replace_day(1).map_err(ApiError::internal)?, today),
+            _ => {
+                check.fail("period", "Use today, last_7_days ou this_month.");
+                (today, today)
+            }
+        },
     };
     let method = params.get("payment_method");
     if method.is_some_and(|m| model::parse_method(m).is_none()) {
@@ -81,7 +113,7 @@ pub async fn list(
            LIMIT $8"#,
         mid,
         from,
-        today,
+        to,
         method,
         amount,
         after_at,
@@ -99,7 +131,7 @@ pub async fn list(
            GROUP BY sale_date ORDER BY sale_date DESC"#,
         mid,
         from,
-        today,
+        to,
         method,
         amount
     )
@@ -128,6 +160,8 @@ pub async fn list(
     let gross = Cents::sum(days.iter().map(|d| Cents::new(d.gross)))?;
     let net = Cents::sum(days.iter().map(|d| Cents::new(d.net)))?;
     Ok(Json(json!({
+        "today": format_date(today),
+        "period": { "from": format_date(from), "to": format_date(to) },
         "summary": { "count": count, "gross": gross.get(), "net": net.get() },
         "days": days.iter().map(|d| json!({
             "date": format_date(d.sale_date), "count": d.count, "gross": d.gross, "net": d.net,
@@ -208,6 +242,8 @@ pub async fn detail(
     Ok(Json(json!({
         "id": s.id,
         "sold_at": format_instant(s.sold_at),
+        "sale_date": format_date(s.sale_date),
+        "is_today": s.sale_date == today,
         "brand": s.brand,
         "payment_method": s.payment_method,
         "installment_count": s.installment_count,
