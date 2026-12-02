@@ -62,9 +62,18 @@ Para verificar tudo antes de um commit, na raiz:
 ./scripts/verify.sh
 ```
 
-O script confere que nenhuma cor literal aparece fora de `web/src/styles/tokens.css`, roda o typecheck, os testes (Vitest) e o build, e garante que `/componentes` ficou fora do bundle.
+O script roda `cargo fmt --check`, `cargo clippy` e `cargo test` no core e, no portal, confere que nenhuma cor literal aparece fora de `web/src/styles/tokens.css`, roda o typecheck, os testes (Vitest) e o build, e garante que `/componentes` ficou fora do bundle.
 
 Nesta etapa as telas do lojista são rotas vazias, marcadas "em construção". O portal não calcula valores: só mostra o que o core devolver.
+
+### Core
+
+O core fica em `core/` (workspace Cargo, Rust 2024). Nesta etapa só existe `core/domain`: as regras de cálculo puras (taxa, parcelas, agenda, antecipação e extrato), sem IO nem banco. Dinheiro em centavos (`i64`), taxas em pontos-base, sem ponto flutuante.
+
+```sh
+cd core
+cargo test
+```
 
 ## Origem de código e recursos de terceiros
 
