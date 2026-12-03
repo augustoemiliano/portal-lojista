@@ -65,7 +65,12 @@ Para verificar tudo antes de um commit, na raiz:
 
 O script roda `cargo fmt --check`, `cargo clippy` (SQL checado pelo `.sqlx` commitado, sem banco) e os testes do core — com Docker, sobe o Postgres do `docker-compose.yml` e roda também os testes de integração; sem Docker, avisa `SKIP` e roda só os unitários — e, no portal, confere que nenhuma cor literal aparece fora de `web/src/styles/tokens.css`, roda o typecheck, os testes (Vitest) e o build, e garante que `/componentes` ficou fora do bundle.
 
-As telas de acesso já falam com a API do contrato (`docs/api/openapi.yaml`): entrar, criar conta, cadastro em análise, recuperar senha, sessão expirada, fora do ar e página não encontrada. As telas do lojista ainda são rotas vazias, marcadas "em construção". O portal não calcula valores: só mostra o que o core devolver.
+Já falam com a API do contrato (`docs/api/openapi.yaml`):
+
+- as telas de acesso: entrar, criar conta, cadastro em análise, recuperar senha, sessão expirada, fora do ar e página não encontrada;
+- as de recebíveis: início, agenda de recebíveis (um dia por linha, parcelas ao abrir o dia), vendas e detalhe da venda.
+
+Antecipação, extrato, taxas, conta e ajuda ainda são rotas vazias, marcadas "em construção". O portal não calcula valores nem datas: só mostra o que o core devolver.
 
 #### API em desenvolvimento
 
@@ -81,6 +86,13 @@ Contas fictícias do mock (exemplos do contrato):
 | `fora@…` | qualquer | Fora do ar (503) |
 
 O link de recuperar senha, que iria por e-mail, aparece no terminal do `npm run dev`.
+
+Início, agenda, vendas e detalhe da venda usam os exemplos do contrato (hoje = 25/11/2026) e, onde o contrato não tem exemplo, dados gerados pelo mock com as regras do contrato (taxa arredondada uma vez por venda, parcela n do crédito em data da venda + 30 × n dias, fora do fim de semana). Para ver os outros estados das telas, troque o cenário do mock no navegador:
+
+- `http://localhost:5173/__mock/scenario?set=empty`: loja sem vendas;
+- `?set=error`: as rotas do portal respondem erro;
+- `?set=slow`: as rotas do portal demoram 4 segundos;
+- `?set=normal`: volta ao normal.
 
 Com o core rodando, aponte o portal para ele: `PORTAL_API_URL=http://localhost:8080 npm run dev`.
 

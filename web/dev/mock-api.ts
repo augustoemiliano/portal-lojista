@@ -14,6 +14,7 @@
  * - any e-mail starting with "fora@"        → 503 service-unavailable
  */
 import type { Connect, Plugin } from "vite";
+import { CURRENT_WEEK, HOME, receivables, saleDetail, salesPage } from "./mock-portal.ts";
 
 type Req = Connect.IncomingMessage;
 type Res = Parameters<Connect.NextHandleFunction>[1];
@@ -291,10 +292,71 @@ async function handle(req: Req, res: Res) {
     });
   }
 
+  // ---- merchant portal (session required)
+  const portalRoute = path === "/v1/home" || path === "/v1/receivables" || path === "/v1/sales" || path.startsWith("/v1/sales/");
+  if (portalRoute && method === "GET") {
+    if (!sessionOf(req)) return problem(res, 401, "unauthenticated", "Sua sessão expirou", { detail: "Entre de novo para continuar." });
+    if (scenario === "error") return problem(res, 500, "internal", "Algo deu errado", { detail: "Tente de novo em alguns minutos." });
+    const empty = scenario === "empty";
+    if (path === "/v1/home") return send(res, 200, empty ? EMPTY_HOME : HOME);
+    if (path === "/v1/receivables") {
+      const qFrom = url.searchParams.get("from");
+      const qTo = url.searchParams.get("to");
+      const status = url.searchParams.get("status");
+      const errors = [];
+      // from/to are optional but go together; without them the window is the current week.
+      const pairErr = pairError(qFrom, qTo, 31);
+      if (pairErr) errors.push(pairErr);
+      const from = qFrom ?? CURRENT_WEEK.from;
+      const to = qTo ?? CURRENT_WEEK.to;
+      if (status && !["received", "expected", "anticipated"].includes(status)) errors.push({ field: "status", message: "Situação inválida." });
+      if (errors.length) return validation(res, errors);
+      return send(res, 200, receivables(from, to, status, empty));
+    }
+    if (path === "/v1/sales") {
+      const p = url.searchParams;
+      const errors = [];
+      if (p.get("period") && !["today", "last_7_days", "this_month"].includes(p.get("period") ?? "")) errors.push({ field: "period", message: "Período inválido." });
+      if (p.get("payment_method") && !["credit", "debit", "pix"].includes(p.get("payment_method") ?? "")) errors.push({ field: "payment_method", message: "Forma de pagamento inválida." });
+      if (p.get("amount") && !/^[0-9]{1,12}$/.test(p.get("amount") ?? "")) errors.push({ field: "amount", message: "Use só números." });
+      const pairErr = pairError(p.get("from"), p.get("to"), 366);
+      if (pairErr) errors.push(pairErr);
+      if (errors.length) return validation(res, errors);
+      return send(res, 200, salesPage(p, empty));
+    }
+    const found = empty ? null : saleDetail(decodeURIComponent(path.slice("/v1/sales/".length)));
+    return found ? send(res, 200, found) : problem(res, 404, "not-found", "Não encontrado");
+  }
+
   // Authenticated routes not mocked yet: answer as the contract would without a session.
   if (unsafe || !sessionOf(req)) return problem(res, 401, "unauthenticated", "Sua sessão expirou", { detail: "Entre de novo para continuar." });
   return problem(res, 404, "not-found", "Não encontrado");
 }
+
+/** Dev-only switch for screenshots and manual checks: normal data, an empty store, errors, or slow answers. */
+type Scenario = "normal" | "empty" | "error" | "slow";
+const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** from/to go together, are calendar days, in order, and span at most `maxDays`. */
+function pairError(from: string | null, to: string | null, maxDays: number) {
+  if (from === null && to === null) return null;
+  if (from === null) return { field: "from", message: "Envie from junto com to." };
+  if (to === null) return { field: "to", message: "Envie to junto com from." };
+  if (!ISO_DAY.test(from)) return { field: "from", message: "Use uma data no formato AAAA-MM-DD." };
+  if (!ISO_DAY.test(to)) return { field: "to", message: "Use uma data no formato AAAA-MM-DD." };
+  if (to < from) return { field: "to", message: "A data final vem depois da inicial." };
+  const days = (Date.parse(to) - Date.parse(from)) / 86400000 + 1;
+  if (days > maxDays) return { field: "to", message: `O período vai até ${maxDays} dias.` };
+  return null;
+}
+let scenario: Scenario = "normal";
+const EMPTY_HOME = {
+  ...HOME,
+  week: { ...HOME.week, total_net: 0, received_net: 0, today_net: 0, upcoming_net: 0, by_kind: [], days: HOME.week.days.map((d) => ({ ...d, total_net: 0, installment_count: 0 })) },
+  sales_today: { count: 0, gross: 0, last_sale_at: null, change_vs_yesterday_bp: null },
+  month: { count: 0, gross: 0, change_vs_previous_month_bp: null, daily_gross: [] },
+  anticipation_available: { installment_count: 0, face_value: 0, cost: 0, net: 0, monthly_rate_bp: 199, last_due_date: null },
+};
 
 export function mockApi(): Plugin {
   return {
@@ -306,7 +368,13 @@ export function mockApi(): Plugin {
         req.url = `/v1${req.url ?? ""}`;
         setTimeout(() => {
           handle(req, res).catch((err: unknown) => next(err));
-        }, LATENCY_MS);
+        }, scenario === "slow" && /^\/v1\/(home|receivables|sales)/.test(req.url) ? 4000 : LATENCY_MS);
+      });
+      // GET /__mock/scenario?set=normal|empty|error|slow (dev server only).
+      server.middlewares.use("/__mock/scenario", (req, res) => {
+        const set = new URL(req.url ?? "/", "http://mock").searchParams.get("set");
+        if (set === "normal" || set === "empty" || set === "error" || set === "slow") scenario = set;
+        send(res, 200, { scenario });
       });
       server.config.logger.info("  [mock-api] /v1 answered by the dev mock (docs/api/openapi.yaml)");
     },

@@ -2078,7 +2078,8 @@ tbody tr:hover td { background: var(--background); }
   function antCost(q) { return Math.round(q.it[3] * 0.0199 * q.ahead / 30); }
 
   // ---------- Agenda ----------
-  var agendaWeek = 0, agendaFilter = "todos", openDays = { qua0: true };
+  // A agenda começa compacta: um dia por linha, as parcelas aparecem ao abrir o dia.
+  var agendaWeek = 0, agendaFilter = "todos", openDays = {};
   function rowVisible(d, it) {
     if (agendaFilter === "todos") return true;
     if (agendaFilter === "antecipado") return it[1] === "Antecipado";
@@ -2314,17 +2315,20 @@ tbody tr:hover td { background: var(--background); }
   function parseDM(dm) { var q = dm.split("/"); return new Date(2026, Number(q[1]) - 1, Number(q[0])); }
   function two(n) { return ("0" + n).slice(-2); }
   function fmtDMY(dt) { return two(dt.getDate()) + "/" + two(dt.getMonth() + 1) + "/" + dt.getFullYear(); }
-  function addMonths(dt, n) {
-    var r = new Date(dt.getFullYear(), dt.getMonth() + n, 1), last = new Date(r.getFullYear(), r.getMonth() + 1, 0).getDate();
-    r.setDate(Math.min(dt.getDate(), last)); return r;
-  }
+  // Datas como o contrato define (no produto, quem calcula é o core): a parcela n do crédito tem
+  // base na data da venda + 30 × n dias corridos e, se cair em sábado ou domingo, vai para a
+  // segunda; o débito cai no dia útil seguinte à venda; o Pix, no dia da venda.
+  function addDays(dt, n) { return new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + n); }
+  function offWeekend(dt) { var w = dt.getDay(); return w === 6 ? addDays(dt, 2) : w === 0 ? addDays(dt, 1) : dt; }
+  function nextBusinessDay(dt) { var r = addDays(dt, 1); while (r.getDay() === 0 || r.getDay() === 6) r = addDays(r, 1); return r; }
+  function creditDue(saleDate, n) { return offWeekend(addDays(saleDate, 30 * n)); }
   function pct(fee, gross) { return (fee / gross * 100).toFixed(2).replace(".", ",") + "%"; }
   function method(type, n) { return type === "Débito" ? "débito" : n > 1 ? "crédito em " + n + "x" : "crédito à vista"; }
 
   // Monta a venda a partir de uma parcela da agenda. No produto, o core entrega a venda pronta.
   function saleFromParcel(d, it) {
-    var n = parcelN(it), idx = n > 1 ? Number(/^(\d+) de/.exec(it[2])[1]) : 1, pg = parcelGross(it), fee = pg - it[3], due = parseDM(d.date), ps = [];
-    for (var k = 1; k <= n; k++) ps.push({ label: n > 1 ? k + " de " + n : "À vista", date: addMonths(due, k - idx), state: k < idx ? "liquidado" : k === idx ? d.state : "previsto", gross: pg, fee: fee, net: it[3] });
+    var n = parcelN(it), idx = n > 1 ? Number(/^(\d+) de/.exec(it[2])[1]) : 1, pg = parcelGross(it), fee = pg - it[3], sold = parseDM(it[4]), ps = [];
+    for (var k = 1; k <= n; k++) ps.push({ label: n > 1 ? k + " de " + n : "À vista", date: it[1] === "Débito" ? nextBusinessDay(sold) : creditDue(sold, k), state: k < idx ? "liquidado" : k === idx ? d.state : "previsto", gross: pg, fee: fee, net: it[3] });
     var sd = parseDM(it[4]);
     return { title: "Venda de " + it[4], sub: it[0] + " " + method(it[1], n) + " · " + fmtDMY(sd) + ", " + two(9 + it[5] % 9) + ":" + two(it[5] % 60),
       gross: it[5], fee: fee * n, net: it[3] * n, rate: bpText(rateBp(it[0], it[1], n, sd)), table: tableFor(sd).label, parcels: ps, note: "", kind: method(it[1], n), match: { date: it[4], gross: it[5], brand: it[0] } };
@@ -2336,7 +2340,7 @@ tbody tr:hover td { background: var(--background); }
     var m = /(\d+)x/.exec(v[2]), n = m ? Number(m[1]) : 1, pg = Math.floor(v[3] / n), pn = Math.floor(v[4] / n), ps = [];
     for (var k = 1; k <= n; k++) {
       var g = k === 1 ? v[3] - pg * (n - 1) : pg, nt = k === 1 ? v[4] - pn * (n - 1) : pn;
-      var date = v[1] === "Pix" ? dt : v[2] === "Débito" ? new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1) : addMonths(dt, k);
+      var date = v[1] === "Pix" ? dt : v[2] === "Débito" ? nextBusinessDay(dt) : creditDue(dt, k);
       var st = v[1] === "Pix" || date < TODAY ? "liquidado" : date.getTime() === TODAY.getTime() ? "hoje" : "previsto";
       ps.push({ label: n > 1 ? k + " de " + n : "À vista", date: date, state: st, gross: g, fee: g - nt, net: nt });
     }

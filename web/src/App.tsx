@@ -9,6 +9,10 @@ import { SignIn } from "./routes/SignIn";
 import { SignUp } from "./routes/SignUp";
 import { SignupReview } from "./routes/SignupReview";
 import { NotFound, ServiceDown, SessionExpired } from "./routes/StatusPages";
+import { Home } from "./routes/Home";
+import { Receivables } from "./routes/Receivables";
+import { SaleDetail } from "./routes/SaleDetail";
+import { Sales } from "./routes/Sales";
 import { LOJISTA_SCREENS, UnderConstruction } from "./routes/UnderConstruction";
 
 // Dev-only: the import sits behind import.meta.env.DEV, so production builds drop the page.
@@ -84,6 +88,10 @@ export function App() {
         component={Placeholder("Política de privacidade", "O texto da política de privacidade ainda não foi publicado.")}
       />
       <Route component={AppShell}>
+        <Route path="/inicio" component={Home} />
+        <Route path="/agenda" component={Receivables} />
+        <Route path="/vendas" component={Sales} />
+        <Route path="/vendas/:id" component={SaleDetail} />
         {LOJISTA_SCREENS.map((s) => (
           <Route path={s.path} component={() => <UnderConstruction title={s.title} lede={s.lede} />} />
         ))}
