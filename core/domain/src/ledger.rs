@@ -45,6 +45,14 @@ impl Ledger {
         Self::default()
     }
 
+    /// Continues a statement from its last posted entry (read back from storage).
+    /// `entries()` then starts with `last`; new postings follow it.
+    pub fn resume(last: LedgerEntry) -> Self {
+        Self {
+            entries: vec![last],
+        }
+    }
+
     pub fn entries(&self) -> &[LedgerEntry] {
         &self.entries
     }

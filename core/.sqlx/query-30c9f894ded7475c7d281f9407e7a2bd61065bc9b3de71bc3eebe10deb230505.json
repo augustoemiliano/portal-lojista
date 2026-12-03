@@ -1,0 +1,160 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, effective_from, debit_vm, debit_eh, credit_one_shot_vm, credit_one_shot_eh,\n                credit_2_to_6_vm, credit_2_to_6_eh, credit_7_to_12_vm, credit_7_to_12_eh,\n                pix, anticipation_monthly\n         FROM rate_table_versions WHERE rate_table_id = $1",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "effective_from",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "effective_from"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "debit_vm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "debit_vm"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "debit_eh",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "debit_eh"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "credit_one_shot_vm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "credit_one_shot_vm"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "credit_one_shot_eh",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "credit_one_shot_eh"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "credit_2_to_6_vm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "credit_2_to_6_vm"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "credit_2_to_6_eh",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "credit_2_to_6_eh"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "credit_7_to_12_vm",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "credit_7_to_12_vm"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "credit_7_to_12_eh",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "credit_7_to_12_eh"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "pix",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "pix"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "anticipation_monthly",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "anticipation_monthly"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "30c9f894ded7475c7d281f9407e7a2bd61065bc9b3de71bc3eebe10deb230505"
+}

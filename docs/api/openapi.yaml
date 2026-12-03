@@ -330,7 +330,7 @@ paths:
                 store_name: { type: string, minLength: 2, maxLength: 120 }
                 monthly_card_volume: { $ref: '#/components/schemas/MonthlyCardVolume' }
                 terms_accepted: { type: boolean, const: true }
-            example: { cnpj: '45987321000110', store_name: Padaria Trigo Bom, monthly_card_volume: up_to_20k, terms_accepted: true }
+            example: { cnpj: '45987321000160', store_name: Padaria Trigo Bom, monthly_card_volume: up_to_20k, terms_accepted: true }
       responses:
         '503': { $ref: '#/components/responses/ServiceUnavailable' }
         '200':
@@ -338,7 +338,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Signup' }
-              example: { id: sgn_7Hq2mX9pLr4tVw8zK1cN, status: under_review, owner_name: Helena Duarte, email: helena@trigobom.example, store: { cnpj: '45987321000110', store_name: Padaria Trigo Bom, monthly_card_volume: up_to_20k }, expires_at: null }
+              example: { id: sgn_7Hq2mX9pLr4tVw8zK1cN, status: under_review, owner_name: Helena Duarte, email: helena@trigobom.example, store: { cnpj: '45987321000160', store_name: Padaria Trigo Bom, monthly_card_volume: up_to_20k }, expires_at: null }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
@@ -699,7 +699,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Account' }
               example:
-                store: { name: Ateliê Carla, legal_name: Carla Mendes Confecções Ltda., cnpj: '12345678000190', address: 'Rua das Acácias, 214, Centro, Belo Horizonte, MG' }
+                store: { name: Ateliê Carla, legal_name: Carla Mendes Confecções Ltda., cnpj: '12345678000195', address: 'Rua das Acácias, 214, Centro, Belo Horizonte, MG' }
                 bank_account: { bank: Banco Exemplo S.A. (000), branch: '0001', account_masked: '•••••42-7', holder: Carla Mendes Confecções Ltda. }
                 user: { name: Carla Mendes, email: carla@ateliecarla.com.br, password_changed_at: '2026-09-02T10:15:00-03:00' }
                 rate_table: { name: Padrão, current_version_effective_from: '2026-09-01' }
@@ -746,7 +746,7 @@ paths:
             example:
               store_name: Mercearia São Jorge
               legal_name: São Jorge Comércio de Alimentos Ltda.
-              cnpj: '39220871000144'
+              cnpj: '39220871000156'
               owner_name: Jorge Amaral
               owner_email: jorge@merceariasaojorge.example
               bank_account: { bank: Banco Exemplo S.A. (000), branch: '0310', account: 44871-2 }
@@ -1996,7 +1996,7 @@ components:
       value:
         user: { id: usr_carla, name: Carla Mendes, email: carla@ateliecarla.com.br, position: null }
         role: merchant
-        merchant: { id: mer_03, store_name: Ateliê Carla, cnpj: '12345678000190', status: active }
+        merchant: { id: mer_03, store_name: Ateliê Carla, cnpj: '12345678000195', status: active }
         csrf_token: kG7vQ2nZ8xW1pL4tR9sY6cH3
         session_expires_at: '2026-12-25T09:00:00-03:00'
     MeBackoffice:
@@ -2273,11 +2273,11 @@ components:
       value:
         counts: { total: 28, under_review: 2, active: 25, rejected: 1, matching: 28 }
         data:
-          - { id: mer_01, store_name: Padaria Trigo Bom, legal_name: Trigo Bom Panificação Ltda., cnpj: '45987321000110', city: 'Contagem, MG', status: under_review, signed_up_on: '2026-11-24' }
-          - { id: mer_02, store_name: Pet Shop Amigo Fiel, legal_name: Amigo Fiel Comércio de Produtos Pet Ltda., cnpj: '31204556000172', city: 'Betim, MG', status: under_review, signed_up_on: '2026-11-23' }
-          - { id: mer_03, store_name: Ateliê Carla, legal_name: Carla Mendes Confecções Ltda., cnpj: '12345678000190', city: 'Belo Horizonte, MG', status: active, signed_up_on: '2026-03-14' }
-          - { id: mer_04, store_name: Mercearia do Bairro, legal_name: Mercearia do Bairro Ltda., cnpj: '27650118000134', city: 'Sabará, MG', status: active, signed_up_on: '2026-11-24' }
-          - { id: mer_08, store_name: Floricultura Jardim, legal_name: Jardim Flores e Plantas Ltda., cnpj: '63409227000183', city: 'Belo Horizonte, MG', status: rejected, signed_up_on: '2026-11-10' }
+          - { id: mer_01, store_name: Padaria Trigo Bom, legal_name: Trigo Bom Panificação Ltda., cnpj: '45987321000160', city: 'Contagem, MG', status: under_review, signed_up_on: '2026-11-24' }
+          - { id: mer_02, store_name: Pet Shop Amigo Fiel, legal_name: Amigo Fiel Comércio de Produtos Pet Ltda., cnpj: '31204556000123', city: 'Betim, MG', status: under_review, signed_up_on: '2026-11-23' }
+          - { id: mer_03, store_name: Ateliê Carla, legal_name: Carla Mendes Confecções Ltda., cnpj: '12345678000195', city: 'Belo Horizonte, MG', status: active, signed_up_on: '2026-03-14' }
+          - { id: mer_04, store_name: Mercearia do Bairro, legal_name: Mercearia do Bairro Ltda., cnpj: '27650118000111', city: 'Sabará, MG', status: active, signed_up_on: '2026-11-24' }
+          - { id: mer_08, store_name: Floricultura Jardim, legal_name: Jardim Flores e Plantas Ltda., cnpj: '63409227000105', city: 'Belo Horizonte, MG', status: rejected, signed_up_on: '2026-11-10' }
         next_cursor: eyJhZnRlciI6Im1lcl8wOCJ9
     MerchantUnderReview:
       summary: Under review, bank-account holder check pending
@@ -2285,7 +2285,7 @@ components:
         id: mer_02
         store_name: Pet Shop Amigo Fiel
         legal_name: Amigo Fiel Comércio de Produtos Pet Ltda.
-        cnpj: '31204556000172'
+        cnpj: '31204556000123'
         city: 'Betim, MG'
         status: under_review
         signed_up_on: '2026-11-23'

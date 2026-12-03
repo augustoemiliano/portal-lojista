@@ -15,6 +15,15 @@ pub enum DayStatus {
     Expected,
 }
 
+/// The status of a calendar day relative to today.
+pub fn day_status(date: Date, today: Date) -> DayStatus {
+    match date.cmp(&today) {
+        std::cmp::Ordering::Less => DayStatus::Received,
+        std::cmp::Ordering::Equal => DayStatus::Today,
+        std::cmp::Ordering::Greater => DayStatus::Expected,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReceivableDay<'a> {
     pub date: Date,
@@ -56,11 +65,7 @@ pub fn receivables(
         .map(|(date, installments)| {
             Ok(ReceivableDay {
                 date,
-                status: match date.cmp(&today) {
-                    std::cmp::Ordering::Less => DayStatus::Received,
-                    std::cmp::Ordering::Equal => DayStatus::Today,
-                    std::cmp::Ordering::Greater => DayStatus::Expected,
-                },
+                status: day_status(date, today),
                 total_net: Cents::sum(installments.iter().map(|i| i.net))?,
                 installments,
             })

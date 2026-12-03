@@ -1,0 +1,26 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO rate_table_versions (id, rate_table_id, effective_from, debit_vm, debit_eh,\n                 credit_one_shot_vm, credit_one_shot_eh, credit_2_to_6_vm, credit_2_to_6_eh,\n                 credit_7_to_12_vm, credit_7_to_12_eh, pix, anticipation_monthly)\n             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Date",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4",
+        "Int4"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "502f710b2634374c094d6a5b07d88b28874e957f5e09008567a029b4c94c8886"
+}

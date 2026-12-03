@@ -1,0 +1,37 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT sale_date, sum(gross)::bigint AS \"gross!\" FROM sales\n           WHERE merchant_id = $1 AND sale_date BETWEEN $2 AND $3 GROUP BY sale_date",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sale_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "sale_date"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "gross!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      false,
+      null
+    ]
+  },
+  "hash": "857fb78c1d6cd0639959f9c963e82e6e0bc806759fd670c87bd5320e115b55c0"
+}

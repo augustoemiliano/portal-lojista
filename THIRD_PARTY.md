@@ -34,3 +34,22 @@ Baixadas pelo Cargo, com versão fixada no `core/Cargo.lock`. Nenhum arquivo del
 | --- | --- | --- | --- |
 | time | 0.3.55 | MIT OR Apache-2.0 | Datas de calendário (vencimentos, vigência das tabelas) |
 | proptest | 1.12.0 | MIT OR Apache-2.0 | Testes de propriedade (dev) |
+
+## Dependências do core (`core/`)
+
+Instaladas pelo Cargo, com versão fixada em `core/Cargo.lock`. Nenhum arquivo delas é copiado para o repositório.
+
+| Crate | Versão | Licença | Uso |
+| --- | --- | --- | --- |
+| time | 0.3.55 | MIT OR Apache-2.0 | Datas (domain e API) |
+| proptest | 1.12.0 | MIT OR Apache-2.0 | Testes de propriedade do domain (dev) |
+| axum | 0.8.9 | MIT | Servidor HTTP da API |
+| tokio | 1.54.1 | MIT | Runtime assíncrono |
+| tower-http | 0.7.1 | MIT | Cabeçalhos de segurança e timeout |
+| sqlx | 0.9.1 | MIT OR Apache-2.0 | PostgreSQL, migrations, SQL checado em compilação |
+| serde / serde_json | 1.0.229 / 1.0.154 | MIT OR Apache-2.0 | JSON |
+| argon2 | 0.6.0 | MIT OR Apache-2.0 | Hash de senha (Argon2id) e aleatoriedade do sistema para tokens |
+| uuid | 1.29.3 | MIT OR Apache-2.0 | Validação do `Idempotency-Key` |
+
+Imagem Docker de desenvolvimento: `postgres:17-alpine` (PostgreSQL License), só no `docker-compose.yml` local.
+

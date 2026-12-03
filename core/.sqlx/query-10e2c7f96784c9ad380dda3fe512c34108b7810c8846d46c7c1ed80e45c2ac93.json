@@ -1,0 +1,46 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT posted_on, count(*) AS \"count!\", sum(amount)::bigint AS \"total!\"\n           FROM ledger_entries\n           WHERE merchant_id = $1 AND posted_on BETWEEN $2 AND $3\n             AND ($4::text IS NULL OR ($4 = 'credit' AND amount > 0) OR ($4 = 'debit' AND amount < 0))\n             AND ($5::text IS NULL OR sale_id = $5)\n           GROUP BY posted_on ORDER BY posted_on DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "posted_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "ledger_entries",
+            "name": "posted_on"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "total!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null
+    ]
+  },
+  "hash": "10e2c7f96784c9ad380dda3fe512c34108b7810c8846d46c7c1ed80e45c2ac93"
+}

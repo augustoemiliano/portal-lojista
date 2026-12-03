@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT sale_date, count(*) AS \"count!\", sum(gross)::bigint AS \"gross!\", sum(net)::bigint AS \"net!\"\n           FROM sales\n           WHERE merchant_id = $1 AND sale_date BETWEEN $2 AND $3\n             AND ($4::text IS NULL OR payment_method = $4)\n             AND ($5::text IS NULL OR gross::text LIKE '%' || $5 || '%' OR net::text LIKE '%' || $5 || '%')\n           GROUP BY sale_date ORDER BY sale_date DESC",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "sale_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "sale_date"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "count!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 2,
+        "name": "gross!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 3,
+        "name": "net!",
+        "type_info": "Int8",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date",
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      null,
+      null,
+      null
+    ]
+  },
+  "hash": "7aba3f93eb37f2d0ca45aace5c09d819914786580c1cf8b1e2a8ce4e1179224f"
+}

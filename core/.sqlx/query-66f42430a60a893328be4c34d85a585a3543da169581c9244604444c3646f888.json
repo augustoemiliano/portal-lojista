@@ -1,0 +1,12 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO merchants (id, store_name, legal_name, cnpj, address, city, status, signed_up_on,\n             monthly_card_volume, rate_table_id, bank_name, bank_branch, bank_account, bank_holder)\n         VALUES ('mer_03', 'Ateliê Carla', 'Carla Mendes Confecções Ltda.', '12345678000195',\n                 'Rua das Acácias, 214, Centro, Belo Horizonte, MG', 'Belo Horizonte, MG', 'active',\n                 '2026-03-14', 'from_20k_to_50k', 'rt_padrao', 'Banco Exemplo S.A. (000)', '0001',\n                 '3051842-7', 'Carla Mendes Confecções Ltda.'),\n                ('mer_01', 'Padaria Trigo Bom', 'Trigo Bom Panificação Ltda.', '45987321000160',\n                 NULL, 'Contagem, MG', 'under_review', '2026-11-24', 'up_to_20k', 'rt_padrao',\n                 NULL, NULL, NULL, NULL)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": []
+    },
+    "nullable": []
+  },
+  "hash": "66f42430a60a893328be4c34d85a585a3543da169581c9244604444c3646f888"
+}

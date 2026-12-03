@@ -1,0 +1,53 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT expires_at, today, monthly_rate_bp FROM simulations WHERE id = $1 AND merchant_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "expires_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "simulations",
+            "name": "expires_at"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "today",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "simulations",
+            "name": "today"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "monthly_rate_bp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "simulations",
+            "name": "monthly_rate_bp"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "a40c74a60caf6ba054728753d63db9c5aaf02e1b6938e896831a5a01d2303178"
+}

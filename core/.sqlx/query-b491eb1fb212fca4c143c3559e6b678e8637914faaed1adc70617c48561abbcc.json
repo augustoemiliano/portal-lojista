@@ -1,0 +1,204 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT s.id, s.sold_at, s.sale_date, s.brand, s.payment_method, s.product,\n                  s.installment_count, s.gross, s.fee_bp, s.fee, s.net, s.rate_table_version_id,\n                  v.rate_table_id, v.effective_from, t.name AS rate_table_name,\n                  EXISTS (SELECT 1 FROM ledger_entries l WHERE l.sale_id = s.id) AS \"has_ledger_entries!\"\n           FROM sales s\n           JOIN rate_table_versions v ON v.id = s.rate_table_version_id\n           JOIN rate_tables t ON t.id = v.rate_table_id\n           WHERE s.id = $1 AND s.merchant_id = $2",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "sold_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "sold_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "sale_date",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "sale_date"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "brand",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "brand"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "payment_method",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "payment_method"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "product",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "product"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "installment_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "installment_count"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "gross",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "gross"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "fee_bp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "fee_bp"
+          }
+        }
+      },
+      {
+        "ordinal": 9,
+        "name": "fee",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "fee"
+          }
+        }
+      },
+      {
+        "ordinal": 10,
+        "name": "net",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "net"
+          }
+        }
+      },
+      {
+        "ordinal": 11,
+        "name": "rate_table_version_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "sales",
+            "name": "rate_table_version_id"
+          }
+        }
+      },
+      {
+        "ordinal": 12,
+        "name": "rate_table_id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "rate_table_id"
+          }
+        }
+      },
+      {
+        "ordinal": 13,
+        "name": "effective_from",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "rate_table_versions",
+            "name": "effective_from"
+          }
+        }
+      },
+      {
+        "ordinal": 14,
+        "name": "rate_table_name",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "rate_tables",
+            "name": "name"
+          }
+        }
+      },
+      {
+        "ordinal": 15,
+        "name": "has_ledger_entries!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      null
+    ]
+  },
+  "hash": "b491eb1fb212fca4c143c3559e6b678e8637914faaed1adc70617c48561abbcc"
+}

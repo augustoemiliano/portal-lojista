@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["domain"]
+members = ["domain", "api"]
 
 [workspace.package]
 edition = "2024"
@@ -15,3 +15,10 @@ unwrap_used = "deny"
 expect_used = "deny"
 float_arithmetic = "deny"
 arithmetic_side_effects = "deny"
+
+# Argon2 is far too slow unoptimised; keep debug builds and tests usable.
+[profile.dev.package.argon2]
+opt-level = 3
+
+[profile.dev.package.blake2]
+opt-level = 3

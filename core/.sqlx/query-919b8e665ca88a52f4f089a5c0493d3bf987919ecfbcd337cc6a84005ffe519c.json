@@ -1,0 +1,32 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT\n             (EXISTS (SELECT 1 FROM installments WHERE merchant_id = $1 AND due_date < $2)\n              OR EXISTS (SELECT 1 FROM anticipations WHERE merchant_id = $1 AND credited_on < $2)) AS \"before!\",\n             (EXISTS (SELECT 1 FROM installments WHERE merchant_id = $1 AND due_date > $3)\n              OR EXISTS (SELECT 1 FROM anticipations WHERE merchant_id = $1 AND credited_on > $3)) AS \"after!\"",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "before!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      },
+      {
+        "ordinal": 1,
+        "name": "after!",
+        "type_info": "Bool",
+        "origin": "Expression"
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Date",
+        "Date"
+      ]
+    },
+    "nullable": [
+      null,
+      null
+    ]
+  },
+  "hash": "919b8e665ca88a52f4f089a5c0493d3bf987919ecfbcd337cc6a84005ffe519c"
+}

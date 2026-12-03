@@ -1,0 +1,127 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "SELECT id, created_at, credited_on, installment_count, face_value, cost, net,\n                monthly_rate_bp, status\n         FROM anticipations\n         WHERE merchant_id = $1 AND ($2::timestamptz IS NULL OR (created_at, id) < ($2, $3::text))\n         ORDER BY created_at DESC, id DESC\n         LIMIT $4",
+  "describe": {
+    "columns": [
+      {
+        "ordinal": 0,
+        "name": "id",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "anticipations",
+            "name": "id"
+          }
+        }
+      },
+      {
+        "ordinal": 1,
+        "name": "created_at",
+        "type_info": "Timestamptz",
+        "origin": {
+          "Table": {
+            "table": "anticipations",
+            "name": "created_at"
+          }
+        }
+      },
+      {
+        "ordinal": 2,
+        "name": "credited_on",
+        "type_info": "Date",
+        "origin": {
+          "Table": {
+            "table": "anticipations",
+            "name": "credited_on"
+          }
+        }
+      },
+      {
+        "ordinal": 3,
+        "name": "installment_count",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "anticipations",
+            "name": "installment_count"
+          }
+        }
+      },
+      {
+        "ordinal": 4,
+        "name": "face_value",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "anticipations",
+            "name": "face_value"
+          }
+        }
+      },
+      {
+        "ordinal": 5,
+        "name": "cost",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "anticipations",
+            "name": "cost"
+          }
+        }
+      },
+      {
+        "ordinal": 6,
+        "name": "net",
+        "type_info": "Int8",
+        "origin": {
+          "Table": {
+            "table": "anticipations",
+            "name": "net"
+          }
+        }
+      },
+      {
+        "ordinal": 7,
+        "name": "monthly_rate_bp",
+        "type_info": "Int4",
+        "origin": {
+          "Table": {
+            "table": "anticipations",
+            "name": "monthly_rate_bp"
+          }
+        }
+      },
+      {
+        "ordinal": 8,
+        "name": "status",
+        "type_info": "Text",
+        "origin": {
+          "Table": {
+            "table": "anticipations",
+            "name": "status"
+          }
+        }
+      }
+    ],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Timestamptz",
+        "Text",
+        "Int8"
+      ]
+    },
+    "nullable": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "hash": "182f8cf7bedaafff9817c06a60956c8f117fc901c0a61d2bb5ed62c6a6a8f5de"
+}

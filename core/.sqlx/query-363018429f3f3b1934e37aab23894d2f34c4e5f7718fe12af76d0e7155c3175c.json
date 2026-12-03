@@ -1,0 +1,19 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "INSERT INTO sessions (id_hash, user_id, csrf_token, remember_me, created_at, last_seen_at, expires_at)\n         VALUES (sha256(convert_to($1, 'UTF8')), $2, $3, $4, $5, $5, $6)",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text",
+        "Text",
+        "Text",
+        "Bool",
+        "Timestamptz",
+        "Timestamptz"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "363018429f3f3b1934e37aab23894d2f34c4e5f7718fe12af76d0e7155c3175c"
+}

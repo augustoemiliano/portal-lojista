@@ -1,0 +1,14 @@
+{
+  "db_name": "PostgreSQL",
+  "query": "DELETE FROM sessions WHERE id_hash = sha256(convert_to($1, 'UTF8'))",
+  "describe": {
+    "columns": [],
+    "parameters": {
+      "Left": [
+        "Text"
+      ]
+    },
+    "nullable": []
+  },
+  "hash": "c8a5d7510e5b760ee6bf469b71980b6bae405a3073e9450330d5697110748c9b"
+}
