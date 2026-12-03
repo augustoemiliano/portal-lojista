@@ -486,3 +486,86 @@ async fn expired_simulation_is_stale(db: PgPool) {
         .await;
     assert_eq!(missing.status, 404);
 }
+
+#[sqlx::test(migrations = "./migrations")]
+#[ignore = "needs Postgres (DATABASE_URL); scripts/verify.sh runs it"]
+async fn periods_and_navigation_are_resolved_by_the_api(db: PgPool) {
+    let app = TestApp::seeded(db).await;
+    let mut c = app.carla().await;
+
+    // Receivables: no window = this week (Mon-Fri); prev/next shift whole weeks.
+    let week = c.get("/v1/receivables").await.json();
+    assert_eq!(
+        (&week["from"], &week["to"]),
+        (&json!("2026-11-23"), &json!("2026-11-27"))
+    );
+    assert_eq!(week["total_net"], 762664);
+    assert_eq!(
+        (&week["previous_from"], &week["previous_to"]),
+        (&json!("2026-11-16"), &json!("2026-11-20"))
+    );
+    assert_eq!(
+        (&week["next_from"], &week["next_to"]),
+        (&json!("2026-11-30"), &json!("2026-12-04"))
+    );
+    let half = c.get("/v1/receivables?from=2026-11-23").await;
+    assert_eq!(half.status, 422);
+    assert_eq!(half.json()["errors"][0]["field"], "to");
+    let last = c
+        .get("/v1/receivables?from=2027-06-21&to=2027-06-25")
+        .await
+        .json();
+    assert_eq!(
+        (&last["next_from"], &last["next_to"]),
+        (&Value::Null, &Value::Null)
+    );
+
+    // Sales: the resolved period and today come back; from/to win over period.
+    let today = c.get("/v1/sales").await.json();
+    assert_eq!(today["today"], "2026-11-25");
+    assert_eq!(
+        today["period"],
+        json!({ "from": "2026-11-25", "to": "2026-11-25" })
+    );
+    let month = c.get("/v1/sales?period=this_month").await.json();
+    assert_eq!(
+        month["period"],
+        json!({ "from": "2026-11-01", "to": "2026-11-25" })
+    );
+    let range = c
+        .get("/v1/sales?period=today&from=2026-11-20&to=2026-11-24")
+        .await
+        .json();
+    assert_eq!(
+        range["period"],
+        json!({ "from": "2026-11-20", "to": "2026-11-24" })
+    );
+    assert_eq!(range["summary"]["count"], 3);
+    let dates: Vec<&str> = range["days"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|d| d["date"].as_str().unwrap())
+        .collect();
+    assert_eq!(dates, ["2026-11-24", "2026-11-23", "2026-11-20"]);
+    for bad in [
+        "/v1/sales?from=2026-11-20",
+        "/v1/sales?from=2026-11-24&to=2026-11-20",
+        "/v1/sales?from=2025-01-01&to=2026-11-25",
+        "/v1/sales?from=2026-11-31&to=2026-12-01",
+    ] {
+        assert_eq!(c.get(bad).await.status, 422, "{bad}");
+    }
+
+    // Sale detail: its São Paulo day and whether it is today.
+    let sold_today = c.get("/v1/sales/sal_20261125_1432").await.json();
+    assert_eq!(
+        (&sold_today["sale_date"], &sold_today["is_today"]),
+        (&json!("2026-11-25"), &json!(true))
+    );
+    let old = c.get("/v1/sales/sal_20260530_553200").await.json();
+    assert_eq!(
+        (&old["sale_date"], &old["is_today"]),
+        (&json!("2026-05-30"), &json!(false))
+    );
+}

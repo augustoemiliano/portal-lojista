@@ -15,7 +15,7 @@ use crate::AppState;
 use crate::error::{ApiError, ApiResult};
 use crate::input::{format_date, format_instant};
 use crate::model::{self, InstallmentFilter};
-use crate::routes::receivables::{Filter, add_days, window};
+use crate::routes::receivables::{Filter, add_days, current_week, window};
 use crate::session::Merchant;
 
 fn sum_of(days: &[&crate::routes::receivables::Day], status: DayStatus) -> ApiResult<Cents> {
@@ -32,9 +32,7 @@ pub async fn get(State(state): State<AppState>, merchant: Merchant) -> ApiResult
     let mid = merchant.merchant_id.as_str();
 
     // ---- week
-    let back = 0i64.saturating_sub(i64::from(today.weekday().number_days_from_monday()));
-    let monday = add_days(today, back)?;
-    let friday = add_days(monday, 4)?;
+    let (monday, friday) = current_week(today)?;
     let week = window(db, mid, monday, friday, today, Filter::All).await?;
     let all: Vec<_> = week.days.iter().collect();
 
